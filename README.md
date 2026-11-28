@@ -1,0 +1,140 @@
+# Hands — iOS client for OpenHands
+
+A native SwiftUI client for the OpenHands V1 API. It lists conversations with
+generated cartoon faces, opens a chat with live runtime events, creates new
+sandboxes, and pauses or resumes them. Closing a conversation deletes it and
+releases its sandbox when nothing else uses it. Settings cover the server
+connection, model profiles, the LLM key, and agent secrets.
+
+## Requirements
+
+- Xcode 16 or newer (iOS 17 deployment target)
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`
+- An OpenHands server reachable from the iPhone/iPad. Set its address in
+  Settings on first launch.
+
+## Build and sign
+
+```bash
+xcodegen generate
+open OpenHandsClient.xcodeproj
+```
+
+In Xcode:
+
+1. Select the `OpenHandsClient` target → Signing & Capabilities.
+2. Choose your Team and set a unique bundle identifier
+   (`com.openhands.hands` is only a default).
+3. Select your device and Run.
+
+The app uses automatic signing and has no paid-account-only entitlements. A free
+Apple ID works for a seven-day build. The project is generated from
+`project.yml`; the `.xcodeproj` is intentionally not committed.
+
+## Prebuilt unsigned IPA
+
+Every push to `main` builds an unsigned IPA on a macOS GitHub runner:
+
+```
+https://github.com/<owner>/hands-ios/releases/latest/download/Hands-unsigned.ipa
+```
+
+GitHub also keeps it as a workflow artifact. The IPA is unsigned, so sign it
+with Sideloadly, AltStore/SideStore, or your own development certificate before
+installing.
+
+## Connect
+
+Open the gear button and set:
+
+- **Server URL** — include the host and port, for example
+  `http://192.168.1.20:3000` or `https://hands.example.com`.
+- **Access token** — only if your server requires one. It is stored in the
+  iOS Keychain.
+- **Runtime host** — optional. Only needed when the sandbox runtime port is
+  not reachable from the phone. `{port}` is replaced with that conversation's
+  runtime port, so `runtime.example.com:{port}` reaches a per-sandbox proxy.
+  A bare host clears the port; a full URL keeps the port you type.
+
+iOS asks for Local Network permission the first time the app contacts a private
+address. Allow it, or put both devices on the same VPN/Tailscale network.
+
+## What works
+
+- Conversation search with Active/Recent sections, search, pull to refresh.
+  Archived and missing conversations are tucked behind a count toggle.
+- New conversation with optional title and prompt; polls the start task until
+  the sandbox is ready.
+- Chat history loading, sending through the app server, and a runtime fallback
+  send if that route fails.
+- Live events from
+  `ws(s)://<runtime>/sockets/events/<id>?resend_all=true&session_api_key=...`,
+  with the same session key in the `X-Session-API-Key` header. If live events
+  stay unavailable, the app falls back to app-server event history when that
+  history exists and shows a retry banner.
+- Pause/resume sandbox, rename, copy conversation ID, and close (delete) a
+  conversation with confirmation. Closing deletes the conversation and
+  releases its sandbox when no other conversation shares it. Archived records
+  can be deleted too, so old conversations can be cleaned up from the phone.
+- Model picker, LLM key/base URL, profiles activation, and custom secrets
+  (write-only on the server).
+- Per-conversation cartoon avatars generated deterministically from the ID; no
+  avatar image assets are required.
+
+## Security notes
+
+- The access token is kept in the Keychain, not in `UserDefaults`.
+- Secret values are only sent to the server; the API never returns them.
+- Prefer HTTPS or a private VPN/Tailscale link. The default HTTP server URL
+  sends the bearer token in clear text on the local network.
+- The app ships with ATS allowing HTTP so a LAN OpenHands server works. Remove
+  `NSAllowsArbitraryLoads` if you only use HTTPS.
+
+## API surface
+
+The client uses these V1 endpoints:
+
+- `GET /api/v1/app-conversations/search`
+- `GET/PATCH/DELETE /api/v1/app-conversations[/{id}]`
+- `POST /api/v1/app-conversations`
+- `GET /api/v1/app-conversations/start-tasks`
+- `POST /api/v1/app-conversations/{id}/send-message`
+- `POST /api/v1/sandboxes/{id}/pause|resume`
+- `GET /api/v1/settings`, `POST /api/v1/settings`
+- `GET /api/v1/settings/profiles`, `POST /api/v1/settings/profiles/{name}/activate`
+- `GET /api/v1/config/models/search`
+- `GET /api/v1/secrets/search`, `POST /api/v1/secrets`, `DELETE /api/v1/secrets/{name}`
+- `GET /api/v1/conversation/{id}/events/search`
+- Runtime: `POST /api/conversations/{id}/events`, `WS /sockets/events/{id}`
+
+## Live chat needs the runtime port
+
+The app server on port 3000 does not carry the agent event stream. Both this
+app and the official web client connect to the sandbox runtime on its own port
+(for example `54371`). If that port is bound to the server's localhost only,
+the phone cannot receive replies or live tool output even though the
+conversation list and settings load. Expose the runtime port on the same host
+as the app server, or point **Runtime host** at a forwarder that can reach it.
+The official web client uses the same direct connection, so this is a server
+networking requirement, not an app-specific one.
+
+## Verified against a live server
+
+These were checked against a self-hosted OpenHands V1 server:
+
+- `GET /api/v1/settings` returns `agent_settings.llm.model` and `base_url`
+  (the response has no top-level `llm_api_key_set`; the app derives "key is
+  set" from `GET /api/v1/settings/profiles` instead).
+- `GET /api/v1/settings/profiles` returns `profiles[]` and `active_profile`.
+- `GET /api/v1/config/models/search?limit=&query=&verified__eq=true` returns
+  `items[]` with `provider` and `name`.
+- `GET /api/v1/secrets/search` returns `items[]`; secret values are never
+  returned.
+- `GET /api/v1/app-conversations/start-tasks?ids=<id>` accepts the 32-char hex
+  conversation id and returns `[null]` once a task is consumed.
+- `DELETE /api/v1/app-conversations/{id}` removes the record and releases the
+  sandbox when nothing else uses it; this is the same behaviour the web client
+  relies on.
+
+Not verifiable without a Mac: the Xcode build and on-device signing. The Swift
+sources pass a syntax parse; run `xcodegen generate` and build in Xcode 16.
