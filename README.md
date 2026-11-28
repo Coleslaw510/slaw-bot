@@ -1,3 +1,5 @@
+[![Build unsigned IPA](https://github.com/Coleslaw510/hands-ios/actions/workflows/build-ipa.yml/badge.svg)](https://github.com/Coleslaw510/hands-ios/actions/workflows/build-ipa.yml)
+
 # Hands — iOS client for OpenHands
 
 A native SwiftUI client for the OpenHands V1 API. It lists conversations with
@@ -36,7 +38,7 @@ Apple ID works for a seven-day build. The project is generated from
 Every push to `main` builds an unsigned IPA on a macOS GitHub runner:
 
 ```
-https://github.com/<owner>/hands-ios/releases/latest/download/Hands-unsigned.ipa
+https://github.com/Coleslaw510/hands-ios/releases/latest/download/Hands-unsigned.ipa
 ```
 
 GitHub also keeps it as a workflow artifact. The IPA is unsigned, so sign it
