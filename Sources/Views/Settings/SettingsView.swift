@@ -31,6 +31,8 @@ struct SettingsView: View {
 
                         AppearanceCard(mode: $store.appearance)
 
+                        NotifyCard(notify: store.notify)
+
                         ConnectionSettingsCard(
                             serverURL: $serverDraft,
                             token: $tokenDraft,
