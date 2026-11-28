@@ -64,13 +64,30 @@ def human(seconds):
     return f"{minutes // 60}h {minutes % 60}m"
 
 
+def parse_time(value):
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
 class Tracker:
     """Turns a stream of conversation snapshots into finished/failed events."""
 
-    def __init__(self):
+    def __init__(self, since=None):
         self.running = {}
         self.errored = {}
         self.started = {}
+        self.since = since if since is not None else time.time()
+
+    def _born_during_watch(self, item):
+        """True when a conversation this watcher never saw running started
+        after the watcher did. That means a short task came and went between
+        two polls, and the result is still worth one notification."""
+        created = parse_time(item.get("created_at"))
+        return created is not None and created >= self.since - 5
 
     def scan(self, items, now):
         events = []
@@ -90,7 +107,15 @@ class Tracker:
 
             span = self.started.pop(cid, None)
             if was_running is None:
-                continue  # first sighting: learn the state, stay quiet
+                # First sighting: learn the state and stay quiet, unless the
+                # whole task happened between two polls of this watcher.
+                if not failed and not self._born_during_watch(item):
+                    continue
+                if failed and not self._born_during_watch(item):
+                    self.errored[cid] = True
+                    continue
+                events.append(self._event(item, None, now, failed))
+                continue
 
             if failed and not was_failed:
                 events.append(self._event(item, span, now, True))
@@ -144,7 +169,7 @@ def main():
     parser.add_argument("--ntfy", help="ntfy server")
     parser.add_argument("--token", help="OpenHands access token")
     parser.add_argument("--ntfy-token", help="ntfy access token")
-    parser.add_argument("--interval", type=int, help="seconds")
+    parser.add_argument("--interval", type=int, default=5, help="seconds")
     parser.add_argument("--once", action="store_true", help="scan once and exit")
     args = parser.parse_args()
 
@@ -154,14 +179,15 @@ def main():
     ntfy = args.ntfy or config.get("NTFY") or "https://ntfy.sh"
     token = args.token or config.get("TOKEN") or ""
     ntfy_token = args.ntfy_token or config.get("NTFY_TOKEN") or ""
-    interval = args.interval or int(config.get("INTERVAL") or 20)
+    interval = args.interval or int(config.get("INTERVAL") or 5)
     if not server or not topic:
         parser.error("--server and --topic are required (or set SERVER and TOPIC in --config)")
 
     server = server.rstrip("/")
-    tracker = Tracker()
-    log(f"watching {server} every {interval}s -> {ntfy}/{topic}")
+    started = time.time()
+    tracker = Tracker(started)
     scans = 0
+    log(f"watching {server} every {interval}s -> {ntfy}/{topic}")
 
     while True:
         try:

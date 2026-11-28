@@ -10,7 +10,7 @@ set -euo pipefail
 
 SERVER="http://127.0.0.1:3000"
 TOPIC=""
-INTERVAL="20"
+INTERVAL="5"
 CONF_DIR="/etc/slawbot"
 CONF="$CONF_DIR/ntfy-watch.conf"
 APP_DIR="/opt/slawbot"

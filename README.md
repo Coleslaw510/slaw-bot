@@ -156,8 +156,10 @@ python3 tools/ntfy_watch.py --config /etc/slawbot/ntfy-watch.conf
 python3 tools/ntfy_watch.py --config /etc/slawbot/ntfy-watch.conf --once
 ```
 
-It polls `app-conversations/search`, tracks `execution_status` transitions, and
-publishes the same kind of message. `--token` covers a server that needs an
+It polls `app-conversations/search` every 5 s, tracks `execution_status`
+transitions, and publishes the same kind of message. A task that starts and
+finishes between two polls is still reported once. Tests live in
+`tools/test_ntfy_watch.py` (`python3 -m unittest tools.test_ntfy_watch`). `--token` covers a server that needs an
 access token and `--ntfy-token` covers a protected topic.
 
 ## Security notes
