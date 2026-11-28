@@ -56,6 +56,27 @@ jobs:
             }
           tail -3 build.log
 
+      # Xcode leaves the product with no LC_CODE_SIGNATURE at all when signing is
+      # disabled, and sideloaders such as Sideloadly/AltStore then fail to re-sign
+      # it ("signing failed, please check the IPA"). An ad-hoc signature gives the
+      # binary a valid CodeDirectory that those tools can replace with your own
+      # certificate. No Apple credentials are needed for ad-hoc signing.
+      - name: Ad-hoc sign app bundle
+        run: |
+          APP="build/Build/Products/Release-iphoneos/$APP_NAME"
+          test -d "$APP"
+          codesign --force --sign - --timestamp=none "$APP"
+          codesign --verify --verbose=2 "$APP"
+
+      - name: Verify ad-hoc signature
+        run: |
+          APP="build/Build/Products/Release-iphoneos/$APP_NAME"
+          BIN="${APP_NAME%.app}"
+          codesign -d --verbose=4 "$APP" 2>&1 | tee codesign.log
+          test -d "$APP/_CodeSignature"
+          otool -l "$APP/$BIN" | grep -q LC_CODE_SIGNATURE
+          echo "Ad-hoc signature present on $BIN."
+
       - name: Package IPA
         run: |
           APP="build/Build/Products/Release-iphoneos/$APP_NAME"
@@ -82,11 +103,14 @@ jobs:
         run: |
           gh release delete latest --yes --cleanup-tag 2>/dev/null || true
           gh release create latest SlawBot-unsigned.ipa \
-            --title "Slaw Bot unsigned IPA (build ${{ github.run_number }})" \
-            --notes "Unsigned iOS build of Hands, produced by GitHub Actions.
+            --title "Slaw Bot IPA (build ${{ github.run_number }})" \
+            --notes "Ad-hoc signed iOS build of Hands, produced by GitHub Actions.
 
-          Self-sign before installing: Sideloadly, AltStore/SideStore, or your own
-          development certificate. The bundle identifier is com.slawbot.app.
+          The app carries an ad-hoc signature so sideloaders can re-sign it with
+          your own certificate: Sideloadly, AltStore/SideStore, or Xcode. The
+          bundle identifier is com.slawbot.app; if signing fails, change the
+          bundle id in your sideloader to avoid a collision with an existing
+          app id on your Apple ID.
 
           Direct download:
           https://github.com/${{ github.repository }}/releases/latest/download/SlawBot-unsigned.ipa"
