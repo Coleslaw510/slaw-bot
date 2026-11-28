@@ -60,7 +60,7 @@ struct ChatTimelineView: View {
                     .padding(.vertical, 12)
                 }
                 .coordinateSpace(name: "chatScroll")
-                .defaultScrollAnchor(.bottom)
+                .defaultScrollAnchor(chat.timeline.isEmpty ? .top : .bottom)
                 .scrollDismissesKeyboard(.interactively)
                 .onPreferenceChange(BottomEdgeKey.self) { maxY in
                     let pinned = maxY <= outer.size.height + 90

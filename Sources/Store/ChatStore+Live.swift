@@ -69,7 +69,7 @@ extension ChatStore {
                 guard let self, self.active else { return }
                 await self.pollOnce()
                 let busy = self.isWorking || self.isSending
-                let interval: UInt64 = busy ? 800_000_000 : 2_500_000_000
+                let interval: UInt64 = busy ? 800_000_000 : 3_000_000_000
                 try? await Task.sleep(nanoseconds: interval)
             }
         }
