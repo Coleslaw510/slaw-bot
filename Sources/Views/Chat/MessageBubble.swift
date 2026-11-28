@@ -55,7 +55,7 @@ struct MessageBubble: View {
                     .fill(Theme.userGradient)
             } else {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Color.white.opacity(0.055))
+                    .fill(Theme.chipFill)
                     .overlay(
                         RoundedRectangle(cornerRadius: 20, style: .continuous)
                             .stroke(Theme.stroke, lineWidth: 1)

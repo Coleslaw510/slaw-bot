@@ -58,7 +58,6 @@ struct NewConversationView: View {
                 if store.settings == nil { await store.loadSettings() }
             }
         }
-        .preferredColorScheme(.dark)
     }
 
     private var titleField: some View {
@@ -114,7 +113,7 @@ struct NewConversationView: View {
                             .foregroundStyle(Theme.textSecondary)
                             .padding(.horizontal, 11)
                             .padding(.vertical, 7)
-                            .background(Capsule().fill(Color.white.opacity(0.055)))
+                            .background(Capsule().fill(Theme.chipFill))
                     }
                     .buttonStyle(PressableStyle())
                 }
@@ -195,7 +194,7 @@ struct NewConversationView: View {
 
     private var fieldBackground: some View {
         RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .fill(Color.white.opacity(0.05))
+            .fill(Theme.fieldFill)
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(Theme.stroke, lineWidth: 1)

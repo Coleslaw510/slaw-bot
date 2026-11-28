@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-struct ConversationListView: View {
+@MainActor struct ConversationListView: View {
     @EnvironmentObject private var store: AppStore
 
     @State private var path: [Conversation] = []
@@ -12,6 +12,8 @@ struct ConversationListView: View {
     @State private var renameTarget: Conversation?
     @State private var renameText = ""
     @State private var actionError: String?
+    @StateObject private var deepseek = DeepSeekStore()
+    @State private var showBalance = false
 
     private var filtered: [Conversation] {
         guard !query.trimmed.isEmpty else { return store.conversations }
@@ -30,7 +32,14 @@ struct ConversationListView: View {
                 Theme.background
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 18) {
-                        header
+                        ConversationHeader(
+                            reachable: store.isReachable,
+                            host: hostLabel,
+                            balanceTitle: balanceTitle,
+                            isBalanceLoading: deepseek.isLoading,
+                            onBalance: { showBalance = true },
+                            onSettings: { showSettings = true }
+                        )
                         searchField
                         if let error = store.lastError, store.conversations.isEmpty {
                             ErrorBanner(message: error, retryTitle: "Retry") {
@@ -51,9 +60,15 @@ struct ConversationListView: View {
                 ChatView(conversation: conversation)
             }
         }
-        .task { @MainActor in store.start() }
+        .task { @MainActor in
+            store.start()
+            await deepseek.refreshIfNeeded()
+        }
         .sheet(isPresented: $showSettings) {
             SettingsView().environmentObject(store)
+        }
+        .sheet(isPresented: $showBalance) {
+            DeepSeekBalanceSheet().environmentObject(deepseek)
         }
         .sheet(isPresented: $showNew) {
             NewConversationView { conversation in
@@ -80,33 +95,6 @@ struct ConversationListView: View {
         }
     }
 
-    private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 7) {
-                Text("SLAW BOT")
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .tracking(2.4)
-                    .foregroundStyle(Theme.accent)
-                Text("Conversations")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.textPrimary)
-                HStack(spacing: 7) {
-                    StatusDot(status: store.isReachable ? .running : .error, size: 7, pulse: true)
-                    Text(store.isReachable ? "Connected" : "Offline")
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundStyle(store.isReachable ? Theme.green : Theme.red)
-                    Text("·").foregroundStyle(Theme.textTertiary)
-                    Text(hostLabel)
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(1)
-                }
-            }
-            Spacer()
-            IconButton(systemName: "gearshape.fill") { showSettings = true }
-        }
-    }
-
     private var searchField: some View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass")
@@ -130,7 +118,7 @@ struct ConversationListView: View {
         .padding(.vertical, 12)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.white.opacity(0.05))
+                .fill(Theme.fieldFill)
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .stroke(Theme.stroke, lineWidth: 1)
@@ -205,6 +193,11 @@ struct ConversationListView: View {
                 endPoint: .bottom
             )
         )
+    }
+
+    private var balanceTitle: String {
+        guard deepseek.hasKey, let headline = deepseek.headline else { return "DeepSeek balance" }
+        return headline
     }
 
     private var hostLabel: String {

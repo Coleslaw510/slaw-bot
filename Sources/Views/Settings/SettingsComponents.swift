@@ -34,7 +34,7 @@ struct SettingsField: View {
             .padding(.vertical, 11)
             .background(
                 RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(Color.white.opacity(0.05))
+                    .fill(Theme.fieldFill)
                     .overlay(
                         RoundedRectangle(cornerRadius: 13, style: .continuous)
                             .stroke(Theme.stroke, lineWidth: 1)
@@ -98,7 +98,7 @@ struct SettingsActionButton: View {
     private var background: Color {
         if prominent { return Theme.accent }
         if destructive { return Theme.red.opacity(0.1) }
-        return Color.white.opacity(0.05)
+        return Theme.fieldFill
     }
 
     private var stroke: Color {

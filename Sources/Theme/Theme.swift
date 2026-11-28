@@ -1,22 +1,31 @@
 import SwiftUI
+import UIKit
 
 enum Theme {
-    static let backgroundTop = Color(hex: 0x0A0E13)
-    static let backgroundBottom = Color(hex: 0x111923)
-    static let surface = Color.white.opacity(0.045)
-    static let surfaceRaised = Color.white.opacity(0.075)
-    static let stroke = Color.white.opacity(0.08)
-    static let strokeStrong = Color.white.opacity(0.14)
-    static let textPrimary = Color(hex: 0xF7F9FC)
-    static let textSecondary = Color(hex: 0x94A1B2)
-    static let textTertiary = Color(hex: 0x66717F)
-    static let accent = Color(hex: 0x8B9DFF)
-    static let accentWarm = Color(hex: 0xB79CFF)
-    static let green = Color(hex: 0x4ADE80)
-    static let amber = Color(hex: 0xFBBF24)
-    static let red = Color(hex: 0xFB7185)
-    static let blue = Color(hex: 0x60A5FA)
-    static let teal = Color(hex: 0x5EEAD4)
+    static let backgroundTop = Color(light: 0xF5F7FC, dark: 0x0A0E13)
+    static let backgroundBottom = Color(light: 0xE9EEF7, dark: 0x111923)
+
+    static let surface = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.04, darkAlpha: 0.045)
+    static let surfaceRaised = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.075)
+    static let stroke = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.08)
+    static let strokeStrong = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.16, darkAlpha: 0.14)
+
+    static let fieldFill = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.06)
+    static let chipFill = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.055)
+    static let iconFill = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.07)
+    static let trackFill = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.035, darkAlpha: 0.035)
+
+    static let textPrimary = Color(light: 0x11161F, dark: 0xF7F9FC)
+    static let textSecondary = Color(light: 0x58606E, dark: 0x94A1B2)
+    static let textTertiary = Color(light: 0x8A93A3, dark: 0x66717F)
+
+    static let accent = Color(light: 0x5A6CE8, dark: 0x8B9DFF)
+    static let accentWarm = Color(light: 0x8B5CF6, dark: 0xB79CFF)
+    static let green = Color(light: 0x16A34A, dark: 0x4ADE80)
+    static let amber = Color(light: 0xB45309, dark: 0xFBBF24)
+    static let red = Color(light: 0xE11D48, dark: 0xFB7185)
+    static let blue = Color(light: 0x2563EB, dark: 0x60A5FA)
+    static let teal = Color(light: 0x0D9488, dark: 0x5EEAD4)
 
     static let userGradient = LinearGradient(
         colors: [Color(hex: 0x6675F5), Color(hex: 0x9A6BFF)],
@@ -68,6 +77,25 @@ extension Color {
             green: Double((hex >> 8) & 0xFF) / 255,
             blue: Double(hex & 0xFF) / 255,
             opacity: alpha
+        )
+    }
+
+    init(light: UInt32, dark: UInt32, lightAlpha: Double = 1, darkAlpha: Double = 1) {
+        self.init(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(hex: dark, alpha: darkAlpha)
+                : UIColor(hex: light, alpha: lightAlpha)
+        })
+    }
+}
+
+extension UIColor {
+    convenience init(hex: UInt32, alpha: Double = 1) {
+        self.init(
+            red: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: CGFloat(alpha)
         )
     }
 }

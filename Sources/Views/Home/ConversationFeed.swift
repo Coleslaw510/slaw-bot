@@ -93,7 +93,7 @@ struct ConversationFeed: View {
             .foregroundStyle(Theme.textSecondary)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .background(Capsule().fill(Color.white.opacity(0.05)))
+            .background(Capsule().fill(Theme.fieldFill))
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
@@ -111,7 +111,7 @@ struct ConversationFeed: View {
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
-                .background(Capsule().fill(Color.white.opacity(0.06)))
+                .background(Capsule().fill(Theme.fieldFill))
             Spacer()
         }
         .padding(.top, 4)

@@ -9,7 +9,7 @@ struct SlawBotApp: App {
         WindowGroup {
             ConversationListView()
                 .environmentObject(store)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(store.appearance.colorScheme)
                 .tint(Theme.accent)
         }
     }

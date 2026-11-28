@@ -47,7 +47,6 @@ struct ModelPickerView: View {
             }
             .task { await search() }
         }
-        .preferredColorScheme(.dark)
     }
 
     private var searchField: some View {
@@ -71,7 +70,7 @@ struct ModelPickerView: View {
         .padding(.vertical, 11)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.white.opacity(0.05))
+                .fill(Theme.fieldFill)
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .stroke(Theme.stroke, lineWidth: 1)
