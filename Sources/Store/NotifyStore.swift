@@ -91,7 +91,8 @@ final class NotifyStore: ObservableObject {
 
     func publish(_ message: NtfyMessage) {
         guard settings.topicIsValid else { return }
-        let client = NtfyClient(server: settings.server, topic: settings.topic, token: token)
+        let resolved = settings.resolved
+        let client = NtfyClient(server: resolved.server, topic: resolved.topic, token: token)
         Task { try? await client.send(message) }
     }
 
@@ -101,7 +102,8 @@ final class NotifyStore: ObservableObject {
         }
         isSendingTest = true
         defer { isSendingTest = false }
-        let client = NtfyClient(server: settings.server, topic: settings.topic, token: token)
+        let resolved = settings.resolved
+        let client = NtfyClient(server: resolved.server, topic: resolved.topic, token: token)
         let now = Date().formatted(date: .omitted, time: .shortened)
         do {
             try await client.send(NtfyMessage(
@@ -110,7 +112,7 @@ final class NotifyStore: ObservableObject {
                 priority: 3,
                 tags: ["bell"]
             ))
-            return "Test sent to \(settings.topic)."
+            return "Test sent to \(resolved.topic)."
         } catch {
             return error.localizedDescription
         }

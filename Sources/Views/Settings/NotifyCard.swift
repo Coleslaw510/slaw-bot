@@ -49,19 +49,20 @@ struct NotifyCard: View {
                     .padding(.bottom, 18)
                 }
 
-                if !notify.settings.topic.isEmpty && !notify.settings.topicIsValid {
+                if !effectiveTopic.isEmpty && !notify.settings.topicIsValid {
                     Text("Use 1-64 letters, numbers, dashes or underscores.")
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.amber)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                } else if !notify.settings.topic.isEmpty {
+                } else if !effectiveTopic.isEmpty {
                     Button {
-                        UIPasteboard.general.string = notify.settings.topic
+                        UIPasteboard.general.string = effectiveTopic
                         copied = true
                     } label: {
-                        Label(copied ? "Copied" : "Copy topic", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        Label(copied ? "Copied" : "Copy \(effectiveTopic)", systemImage: copied ? "checkmark" : "doc.on.doc")
                             .font(.system(size: 11, weight: .semibold, design: .rounded))
                             .foregroundStyle(copied ? Theme.green : Theme.accent)
+                            .lineLimit(1)
                     }
                     .buttonStyle(.plain)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -104,6 +105,8 @@ struct NotifyCard: View {
             }
         }
     }
+
+    private var effectiveTopic: String { notify.settings.resolved.topic }
 
     private func test() {
         status = nil
