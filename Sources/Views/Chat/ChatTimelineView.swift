@@ -28,7 +28,7 @@ struct ChatTimelineView: View {
                                 Spacer()
                             }
                             .padding(.vertical, 50)
-                        } else if chat.timeline.isEmpty {
+                        } else if chat.timeline.isEmpty && !chat.isWorking {
                             EmptyStateView(
                                 seed: chat.conversation.id,
                                 title: "Say hello",
