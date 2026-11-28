@@ -23,6 +23,13 @@ enum JSONCoding {
         return encoder
     }()
 
+    static func serverTimestamp(_ date: Date) -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        return formatter.string(from: date)
+    }
+
     static func isoDate(_ raw: Any?) -> Date? {
         guard let string = raw as? String else { return nil }
         if let date = ISO8601DateFormatter.ohFractional.date(from: string)

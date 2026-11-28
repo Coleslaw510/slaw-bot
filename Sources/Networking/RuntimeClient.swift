@@ -76,6 +76,47 @@ enum RuntimeURL {
 }
 
 enum RuntimeClient {
+    static func events(
+        base: URL,
+        conversationId: String,
+        sessionKey: String,
+        limit: Int = 100,
+        since: Date? = nil
+    ) async throws -> [[String: Any]] {
+        guard var url = RuntimeURL.endpoint(
+            base: base,
+            "api/conversations/\(conversationId)/events/search"
+        ) else { throw APIError.badURL }
+
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let since {
+            query.append(URLQueryItem(name: "timestamp__gte", value: JSONCoding.serverTimestamp(since)))
+        }
+        url.append(queryItems: query)
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 6
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(sessionKey, forHTTPHeaderField: "X-Session-API-Key")
+
+        let result: (Data, URLResponse)
+        do {
+            result = try await URLSession.shared.data(for: request)
+        } catch {
+            throw APIError.transport(error.localizedDescription)
+        }
+        guard let http = result.1 as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw APIError.invalidResponse
+        }
+        guard let object = try? JSONSerialization.jsonObject(with: result.0),
+              let dictionary = object as? [String: Any],
+              let items = dictionary["items"] as? [[String: Any]] else {
+            return []
+        }
+        return items
+    }
+
     static func send(
         base: URL,
         conversationId: String,

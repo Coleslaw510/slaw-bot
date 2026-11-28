@@ -41,9 +41,10 @@ struct ConversationListView: View {
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 14)
-                    .padding(.bottom, 120)
+                    .padding(.bottom, 28)
                 }
                 .refreshable { await store.refresh() }
+                .safeAreaInset(edge: .bottom, spacing: 0) { newConversationBar }
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Conversation.self) { conversation in
@@ -77,7 +78,6 @@ struct ConversationListView: View {
         } message: {
             Text(actionError ?? "")
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { newConversationBar }
     }
 
     private var header: some View {

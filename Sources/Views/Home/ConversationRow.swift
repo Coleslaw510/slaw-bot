@@ -21,7 +21,7 @@ struct ConversationRow: View {
 
     private var content: some View {
         HStack(spacing: 14) {
-            CartoonAvatar(seed: conversation.id, size: 54)
+            AvatarImage(seed: conversation.id, size: 54)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Text(conversation.displayTitle)

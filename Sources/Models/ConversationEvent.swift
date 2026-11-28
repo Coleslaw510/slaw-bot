@@ -90,8 +90,8 @@ struct RawEvent {
         self.toolKind = toolKind
         self.toolCallId = json["tool_call_id"] as? String
         self.actionId = json["action_id"] as? String
-        self.detail = detail.map { String($0.prefix(6000)) }
-        self.output = output.map { String($0.prefix(12000)) }
+        self.detail = detail.map { String($0.prefix(1500)) }
+        self.output = output.map { String($0.prefix(4000)) }
         self.exitCode = exitCode
         self.failed = failed
         self.errorText = errorText
@@ -181,7 +181,7 @@ struct RawEvent {
     }
 }
 
-enum TimelineItem: Identifiable {
+enum TimelineItem: Identifiable, Equatable {
     case message(MessageItem)
     case tool(ToolItem)
     case error(ErrorItem)
@@ -195,7 +195,7 @@ enum TimelineItem: Identifiable {
     }
 }
 
-struct MessageItem: Identifiable {
+struct MessageItem: Identifiable, Equatable {
     let id: String
     let role: String
     let text: String
@@ -205,7 +205,7 @@ struct MessageItem: Identifiable {
     var isUser: Bool { role == "user" }
 }
 
-struct ToolItem: Identifiable {
+struct ToolItem: Identifiable, Equatable {
     let id: String
     let toolName: String
     let kind: String
@@ -217,7 +217,7 @@ struct ToolItem: Identifiable {
     let timestamp: Date?
 }
 
-struct ErrorItem: Identifiable {
+struct ErrorItem: Identifiable, Equatable {
     let id: String
     let text: String
 }

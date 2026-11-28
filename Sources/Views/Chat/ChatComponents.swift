@@ -65,7 +65,7 @@ struct ChatHeader: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            CartoonAvatar(seed: conversation.id, size: 30)
+            AvatarImage(seed: conversation.id, size: 30)
             VStack(alignment: .leading, spacing: 1) {
                 Text(conversation.displayTitle)
                     .font(.system(size: 13, weight: .semibold, design: .rounded))

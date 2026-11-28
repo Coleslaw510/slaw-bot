@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct MessageBubble: View {
     let message: MessageItem
@@ -9,14 +10,13 @@ struct MessageBubble: View {
             if message.isUser {
                 Spacer(minLength: 44)
             } else {
-                CartoonAvatar(seed: avatarSeed, size: 26)
+                AvatarImage(seed: avatarSeed, size: 26)
             }
 
             VStack(alignment: message.isUser ? .trailing : .leading, spacing: 5) {
-                Text(attributed)
+                Text(MarkdownStore.shared.attributed(for: message.text))
                     .font(.system(size: 15.5))
                     .foregroundStyle(message.isUser ? Color.white : Theme.textPrimary)
-                    .textSelection(.enabled)
                     .multilineTextAlignment(.leading)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 11)
@@ -39,6 +39,13 @@ struct MessageBubble: View {
             }
         }
         .opacity(message.isPending ? 0.65 : 1)
+        .contextMenu {
+            Button {
+                UIPasteboard.general.string = message.text
+            } label: {
+                Label("Copy message", systemImage: "doc.on.doc")
+            }
+        }
     }
 
     private var bubbleBackground: some View {
@@ -56,11 +63,30 @@ struct MessageBubble: View {
             }
         }
     }
+}
 
-    private var attributed: AttributedString {
+/// Parsing markdown on every scroll pass is the main cause of jank in long
+/// conversations, so keep a bounded cache of parsed strings.
+final class MarkdownStore {
+    static let shared = MarkdownStore()
+
+    private var storage: [String: AttributedString] = [:]
+    private var order: [String] = []
+    private let limit = 240
+
+    func attributed(for text: String) -> AttributedString {
+        if let cached = storage[text] { return cached }
+
         var options = AttributedString.MarkdownParsingOptions()
         options.interpretedSyntax = .inlineOnlyPreservingWhitespace
-        return (try? AttributedString(markdown: message.text, options: options))
-            ?? AttributedString(message.text)
+        let value = (try? AttributedString(markdown: text, options: options))
+            ?? AttributedString(text)
+
+        storage[text] = value
+        order.append(text)
+        if order.count > limit {
+            storage[order.removeFirst()] = nil
+        }
+        return value
     }
 }

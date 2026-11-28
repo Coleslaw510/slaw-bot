@@ -38,9 +38,9 @@ struct ChatBanners: View {
         if retryCount >= 2 && !isLive && status == .running {
             ChatBanner(
                 icon: "bolt.slash",
-                title: "Live updates unavailable",
-                message: "Your phone cannot reach this sandbox's runtime port, so replies may not appear. "
-                    + "Expose that port, or set a runtime host in Settings, then retry.",
+                title: "Slower refresh mode",
+                message: "Live streaming is off because the sandbox port is unreachable. "
+                    + "Replies still arrive by polling every couple of seconds.",
                 actionTitle: "Retry",
                 tint: Theme.amber,
                 action: onRetry

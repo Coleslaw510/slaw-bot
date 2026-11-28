@@ -9,6 +9,8 @@ import UIKit
     @State private var showClose = false
     @State private var showRename = false
     @State private var renameText = ""
+    @State private var isPinnedToBottom = true
+    @State private var forceScroll = 0
 
     init(conversation: Conversation) {
         _chat = StateObject(wrappedValue: ChatStore(conversation: conversation))
@@ -41,6 +43,7 @@ import UIKit
             ) {
                 let content = draft
                 draft = ""
+                forceScroll += 1
                 chat.send(content)
             }
         }
@@ -73,55 +76,12 @@ import UIKit
     }
 
     private var timeline: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    ChatBanners(
-                        status: chat.conversation.status,
-                        retryCount: chat.retryCount,
-                        isLive: chat.isLive,
-                        errorMessage: chat.errorMessage,
-                        onResume: { Task { await chat.resume() } },
-                        onRetry: { Task { await chat.reload() } },
-                        onDismissError: { chat.errorMessage = nil }
-                    )
-
-                    if chat.isLoading && chat.timeline.isEmpty {
-                        HStack {
-                            Spacer()
-                            ProgressView().tint(Theme.accent)
-                            Spacer()
-                        }
-                        .padding(.vertical, 50)
-                    } else if chat.timeline.isEmpty {
-                        EmptyStateView(
-                            seed: chat.conversation.id,
-                            title: "Say hello",
-                            message: emptyMessage
-                        )
-                    }
-
-                    ForEach(chat.timeline) { item in
-                        row(item).id(item.id)
-                    }
-
-                    if chat.isWorking {
-                        ThinkingIndicator().id("working")
-                    }
-
-                    Color.clear.frame(height: 1).id("bottom")
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .onChange(of: chat.timeline.count) { _, _ in scroll(proxy, animated: true) }
-            .onChange(of: chat.isWorking) { _, _ in scroll(proxy, animated: true) }
-            .onChange(of: chat.isLoading) { _, loading in
-                if !loading { scroll(proxy, animated: false) }
-            }
-            .onAppear { scroll(proxy, animated: false) }
-        }
+        ChatTimelineView(
+            chat: chat,
+            emptyMessage: emptyMessage,
+            isPinnedToBottom: $isPinnedToBottom,
+            forceScroll: forceScroll
+        )
     }
 
     private var emptyMessage: String {
@@ -141,18 +101,6 @@ import UIKit
         case .stopping: return "Sandbox is stopping…"
         case .unknown: return "Sandbox unavailable"
         case .running: return "Message the agent…"
-        }
-    }
-
-    @ViewBuilder
-    private func row(_ item: TimelineItem) -> some View {
-        switch item {
-        case .message(let message):
-            MessageBubble(message: message, avatarSeed: chat.conversation.id)
-        case .tool(let tool):
-            ToolRowView(item: tool)
-        case .error(let error):
-            ErrorBanner(message: error.text)
         }
     }
 
@@ -209,18 +157,6 @@ import UIKit
         }
     }
 
-    private func scroll(_ proxy: ScrollViewProxy, animated: Bool) {
-        DispatchQueue.main.async {
-            if animated {
-                withAnimation(.easeOut(duration: 0.2)) {
-                    proxy.scrollTo("bottom", anchor: .bottom)
-                }
-            } else {
-                proxy.scrollTo("bottom", anchor: .bottom)
-            }
-        }
-    }
-
     private func rename() {
         let title = renameText.trimmed
         guard !title.isEmpty else { return }
@@ -235,3 +171,4 @@ import UIKit
         }
     }
 }
+

@@ -115,15 +115,19 @@ struct APIClient {
             "POST",
             "api/v1/app-conversations/\(conversationId)/send-message",
             json: body,
-            timeout: 60
+            timeout: 25
         )
     }
 
-    func events(conversationId: String, limit: Int = 100) async throws -> [[String: Any]] {
+    func events(conversationId: String, limit: Int = 100, since: Date? = nil) async throws -> [[String: Any]] {
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let since {
+            query.append(URLQueryItem(name: "timestamp__gte", value: JSONCoding.serverTimestamp(since)))
+        }
         let data = try await perform(
             "GET",
             "api/v1/conversation/\(conversationId)/events/search",
-            query: [URLQueryItem(name: "limit", value: String(limit))]
+            query: query
         )
         guard let dataObject = try? JSONSerialization.jsonObject(with: data),
               let object = dataObject as? [String: Any],

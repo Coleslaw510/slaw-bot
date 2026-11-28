@@ -3,24 +3,31 @@ import Combine
 
 @MainActor
 final class ChatStore: ObservableObject {
-    @Published private(set) var conversation: Conversation
-    @Published private(set) var timeline: [TimelineItem] = []
-    @Published private(set) var pending: [MessageItem] = []
+    @Published var conversation: Conversation
+    @Published var timeline: [TimelineItem] = []
+    @Published var pending: [MessageItem] = []
     @Published var isLive = false
     @Published private(set) var isLoading = true
     @Published private(set) var isSending = false
-    @Published private(set) var isWorking = false
+    @Published var isWorking = false
     @Published var retryCount = 0
     @Published var errorMessage: String?
     @Published var failedText: String?
 
     weak var app: AppStore?
     let stream = EventStream()
-    private var events: [String: RawEvent] = [:]
+
+    var events: [String: RawEvent] = [:]
+    var ordered: [RawEvent] = []
+    var needsReorder = false
+    var lastEventTimestamp: Date?
+    var runtimeFailures = 0
+
     var active = false
     var reconnectAttempt = 0
     var reconnectTask: Task<Void, Never>?
     var pollTask: Task<Void, Never>?
+    var polling = false
 
     init(conversation: Conversation) {
         self.conversation = conversation
@@ -72,30 +79,17 @@ final class ChatStore: ObservableObject {
             isPending: true
         )
         pending.append(placeholder)
-        rebuild()
+        conversation.executionStatus = "running"
         isSending = true
         errorMessage = nil
         failedText = nil
+        rebuild()
 
         Task {
             do {
-                do {
-                    try await app.sendMessage(conversationId: conversation.id, text: content)
-                } catch {
-                    guard let key = conversation.sessionApiKey,
-                          let base = RuntimeURL.resolve(
-                            conversation: conversation,
-                            serverBase: app.baseURL,
-                            override: app.runtimeOverride
-                          ) else { throw error }
-                    try await RuntimeClient.send(
-                        base: base,
-                        conversationId: conversation.id,
-                        sessionKey: key,
-                        text: content
-                    )
-                }
+                try await post(content, app: app)
                 markSent(placeholder)
+                pollSoon()
             } catch {
                 pending.removeAll { $0.id == placeholder.id }
                 rebuild()
@@ -103,6 +97,25 @@ final class ChatStore: ObservableObject {
                 failedText = content
             }
             isSending = false
+        }
+    }
+
+    private func post(_ content: String, app: AppStore) async throws {
+        do {
+            try await app.sendMessage(conversationId: conversation.id, text: content)
+        } catch {
+            guard let key = conversation.sessionApiKey,
+                  let base = RuntimeURL.resolve(
+                    conversation: conversation,
+                    serverBase: app.baseURL,
+                    override: app.runtimeOverride
+                  ) else { throw error }
+            try await RuntimeClient.send(
+                base: base,
+                conversationId: conversation.id,
+                sessionKey: key,
+                text: content
+            )
         }
     }
 
@@ -146,13 +159,12 @@ final class ChatStore: ObservableObject {
         if let updated = try? await app.latestConversation(id: conversation.id) {
             conversation = updated
         }
-        if let items = try? await app.events(conversationId: conversation.id) {
-            items.forEach(ingest)
-        }
+        await loadHistory()
         reconnectTask?.cancel()
         reconnectTask = nil
         reconnectAttempt = 0
         retryCount = 0
+        runtimeFailures = 0
         stream.stop()
         isLive = false
         connect()
@@ -164,67 +176,30 @@ final class ChatStore: ObservableObject {
             conversation = updated
         }
         guard active else { return }
-        isLoading = false
         if let app, let items = try? await app.events(conversationId: conversation.id) {
-            items.forEach(ingest)
+            ingestBatch(items)
         }
+        isLoading = false
         connect()
-    }
 
-    func ingest(_ json: [String: Any]) {
-        guard let event = RawEvent(json: json) else { return }
-        var statusChanged = false
-        if let status = event.executionStatus, status != conversation.executionStatus {
-            conversation.executionStatus = status
-            statusChanged = true
-        }
-        guard !event.isHidden else {
-            if statusChanged { rebuild() }
-            return
-        }
-        events[event.id] = event
-
-        if event.isMessage, event.role == "user" {
-            removePending(matching: event.text)
-        }
-
-        if event.source == "user" || event.isAction {
-            conversation.executionStatus = "running"
-        } else if event.isMessage, event.role == "assistant" {
-            conversation.executionStatus = "finished"
-        }
-
-        rebuild()
-    }
-
-    private func markSent(_ placeholder: MessageItem) {
-        guard let index = pending.firstIndex(where: { $0.id == placeholder.id }) else { return }
-        conversation.executionStatus = "running"
-        pending[index] = MessageItem(
-            id: placeholder.id,
-            role: placeholder.role,
-            text: placeholder.text,
-            timestamp: placeholder.timestamp,
-            isPending: false
-        )
-        rebuild()
-    }
-
-    private func removePending(matching text: String?) {
-        guard let text = text?.trimmed, !text.isEmpty else { return }
-        if let index = pending.firstIndex(where: { $0.text.trimmed == text }) {
-            pending.remove(at: index)
+        // Sandbox history is only reachable when the runtime port is open.
+        // Load it after the first paint so the screen is never blocked on it.
+        if timeline.isEmpty {
+            Task { [weak self] in
+                guard let self else { return }
+                let items = await self.runtimeEvents(limit: 400)
+                guard self.active, !items.isEmpty else { return }
+                self.ingestBatch(items)
+            }
         }
     }
 
-    private func rebuild() {
-        let output = ChatTimelineBuilder.build(
-            events: Array(events.values),
-            pending: pending,
-            canChat: conversation.status.canChat,
-            isExecuting: conversation.isExecuting
-        )
-        timeline = output.items
-        isWorking = output.isWorking
+    private func loadHistory() async {
+        guard let app else { return }
+        let items = (try? await app.events(conversationId: conversation.id)) ?? []
+        ingestBatch(items)
+        guard items.isEmpty else { return }
+        let deep = await runtimeEvents(limit: 400)
+        ingestBatch(deep)
     }
 }

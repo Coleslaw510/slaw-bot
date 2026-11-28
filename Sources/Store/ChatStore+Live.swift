@@ -20,6 +20,7 @@ extension ChatStore {
                 sessionKey: key
               ) else {
             isLive = false
+            startFallbackPolling()
             scheduleReconnect()
             return
         }
@@ -40,42 +41,61 @@ extension ChatStore {
             pollTask?.cancel()
             pollTask = nil
         } else if active {
+            // The socket can be blocked while the runtime port is not
+            // reachable. Polling keeps replies flowing either way.
+            startFallbackPolling()
             scheduleReconnect()
         }
     }
 
     func scheduleReconnect() {
-        // Stop automatic retries once the runtime is clearly unreachable;
-        // the "Retry" banner action calls reload() and resets the counter.
-        guard active, reconnectTask == nil, reconnectAttempt < 6 else { return }
+        guard active, reconnectTask == nil, reconnectAttempt < 8 else { return }
         reconnectAttempt += 1
-        retryCount = reconnectAttempt
-        let delay = min(12.0, 1.2 * Double(reconnectAttempt))
+        if reconnectAttempt >= 3 { retryCount = reconnectAttempt }
+        let delay = min(12.0, 2.5 * Double(reconnectAttempt))
         reconnectTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             guard let self else { return }
             self.reconnectTask = nil
             guard self.active else { return }
-            if self.reconnectAttempt >= 3 { self.startFallbackPolling() }
             self.connect()
         }
     }
 
     func startFallbackPolling() {
-        guard pollTask == nil, let app else { return }
+        guard active, pollTask == nil else { return }
         pollTask = Task { [weak self] in
-            var emptyResults = 0
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
                 guard let self, self.active else { return }
-                guard let items = try? await app.events(conversationId: self.conversation.id) else { continue }
-                items.forEach(self.ingest)
-                emptyResults = items.isEmpty ? emptyResults + 1 : 0
-                if emptyResults >= 3 {
-                    self.pollTask = nil
-                    return
-                }
+                await self.pollOnce()
+                let busy = self.isWorking || self.isSending
+                let interval: UInt64 = busy ? 800_000_000 : 2_500_000_000
+                try? await Task.sleep(nanoseconds: interval)
             }
         }
+    }
+
+    /// Fetches once right away, so a reply after a send shows up quickly.
+    func pollSoon() {
+        startFallbackPolling()
+        Task { await pollOnce() }
+    }
+
+    func pollOnce() async {
+        guard active, let app, !polling else { return }
+        polling = true
+        defer { polling = false }
+
+        let since = lastEventTimestamp
+        var items: [[String: Any]] = []
+        if let fetched = try? await app.events(conversationId: conversation.id, since: since) {
+            items = fetched
+        } else if let fetched = try? await app.events(conversationId: conversation.id) {
+            items = fetched
+        }
+        if items.isEmpty {
+            items = await runtimeEvents(limit: 200)
+        }
+        ingestBatch(items)
     }
 }

@@ -7,20 +7,15 @@ enum ChatTimelineBuilder {
     }
 
     static func build(
-        events: [RawEvent],
+        orderedEvents: [RawEvent],
         pending: [MessageItem],
         canChat: Bool,
         isExecuting: Bool
     ) -> Output {
-        let sorted = events.sorted {
-            if $0.timestamp == $1.timestamp { return $0.id < $1.id }
-            return $0.timestamp < $1.timestamp
-        }
-
         var items: [TimelineItem] = []
         var actionIndex: [String: Int] = [:]
 
-        for event in sorted {
+        for event in orderedEvents {
             if event.isMessage, let text = event.text {
                 let role = event.role ?? event.source
                 items.append(.message(MessageItem(
