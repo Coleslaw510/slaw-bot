@@ -43,6 +43,8 @@ final class AppStore: ObservableObject {
     private var refreshInFlight = false
     var backfillAllowed = true
     var lastBackfill = Date.distantPast
+    /// Set by ChatView so a poll does not flag the chat the user is reading.
+    var openChatId: String?
 
     init() {
         let defaults = UserDefaults.standard
@@ -87,6 +89,7 @@ final class AppStore: ObservableObject {
         }
         do {
             let items = try await client.searchConversations(limit: 60)
+            recordActivity(in: items)
             conversations = items.sorted { lhs, rhs in
                 if lhs.status.isActive != rhs.status.isActive {
                     return lhs.status.isActive

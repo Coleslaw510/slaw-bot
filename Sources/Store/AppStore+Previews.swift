@@ -10,20 +10,27 @@ extension AppStore {
         Task { await backfillPreviews() }
     }
 
+    /// Refreshes the three stalest previews per pass, so a row that just
+    /// changed bubbles back to the front without touching every runtime at once.
     private func backfillPreviews(batch: Int = 3) async {
         guard backfillAllowed, let client else { return }
-        let due = conversations.filter { conversation in
-            guard conversation.status == .running,
-                  !(conversation.sessionApiKey ?? "").isEmpty else { return false }
-            guard let preview = previews.preview(for: conversation.id) else { return true }
-            return preview.date < conversation.updatedDate
-        }.prefix(batch)
-        guard !due.isEmpty else { return }
+        let live = conversations.filter { conversation in
+            conversation.status == .running
+                && !(conversation.sessionApiKey ?? "").isEmpty
+                && conversation.runtimeURL != nil
+        }
+        guard !live.isEmpty else { return }
 
         backfillAllowed = false
         defer { backfillAllowed = true }
 
-        for conversation in due {
+        let slice = live.sorted { lhs, rhs in
+            let left = previews.preview(for: lhs.id)?.date ?? .distantPast
+            let right = previews.preview(for: rhs.id)?.date ?? .distantPast
+            return left < right
+        }.prefix(batch)
+
+        for conversation in slice {
             guard let base = RuntimeURL.resolve(
                 conversation: conversation,
                 serverBase: client.baseURL,

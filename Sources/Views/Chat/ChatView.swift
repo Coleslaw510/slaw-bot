@@ -48,6 +48,7 @@ import UIKit
             }
         }
         .task { @MainActor in
+            app.openChatId = chat.conversation.id
             app.unread.markRead(chat.conversation)
             chat.start(app: app)
         }
@@ -57,8 +58,13 @@ import UIKit
         .onChange(of: chat.conversation.updatedDate) { _, _ in
             app.unread.markRead(chat.conversation)
         }
+        .onChange(of: chat.isWorking) { _, _ in
+            app.unread.markRead(chat.conversation)
+        }
         .onDisappear {
             DraftStore.save(draft, for: chat.conversation.id)
+            app.unread.markRead(chat.conversation)
+            if app.openChatId == chat.conversation.id { app.openChatId = nil }
             chat.stop()
         }
         .onChange(of: draft) { _, value in
