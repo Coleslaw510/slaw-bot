@@ -109,11 +109,51 @@ the iOS Keychain (`slawbot.deepseekKey`) and never sent to the OpenHands
 server. The web usage page still needs a browser login, so the app links to it
 instead of scraping it.
 
+## Notifications (ntfy)
+
+A sideloaded app cannot receive APNs pushes itself, but the official
+[ntfy](https://ntfy.sh) app can. Slaw Bot publishes an HTTP message to an ntfy
+topic, and ntfy delivers it to the phone.
+
+1. Install **ntfy** from the App Store.
+2. In Slaw Bot: Settings → Notifications → **Generate** a topic, then
+   **Send test notification**.
+3. In ntfy: tap **+**, pick the same server (`ntfy.sh` by default), and
+   subscribe to that exact topic name.
+4. Turn on **Enabled** and pick whether finishes, failures, or both should
+   notify.
+
+A topic name is the only secret: anyone who knows it can read and publish to
+it, so keep the generated random one. For a private topic, add an access token
+in Slaw Bot and create the same user on the ntfy server.
+
+`{title, message, priority, tags}` is posted as JSON to the ntfy server root,
+because JSON sent to `/{topic}` would be shown as raw text.
+
+### Notifications while the phone is locked
+
+iOS suspends the app in the background, so Slaw Bot can only notice a finished
+task while it is running. For locked-screen delivery, run the watcher on any
+always-on machine — the OpenHands host is the obvious choice:
+
+```bash
+python3 tools/ntfy_watch.py --server http://100.123.198.55:3000 \
+  --topic slawbot-xxxxxxxxxxxx --interval 20
+```
+
+It polls `app-conversations/search`, tracks `execution_status` transitions, and
+publishes the same kind of message. Run it under `systemd`, `launchd`, `tmux`,
+or `nohup`. `--token` covers a server that needs an access token and
+`--ntfy-token` covers a protected topic.
+
 ## Security notes
 
 - The access token is kept in the Keychain, not in `UserDefaults`.
 - The DeepSeek API key for the balance menu is also kept in the Keychain and is
   only sent to `api.deepseek.com`, never to the OpenHands server.
+- The ntfy access token is kept in the Keychain (`slawbot.notifyToken`). The
+  topic name is not secret from the server, but it acts as the only secret on
+  public ntfy.sh, so treat it like a password.
 - Secret values are only sent to the server; the API never returns them.
 - Prefer HTTPS or a private VPN/Tailscale link. The default HTTP server URL
   sends the bearer token in clear text on the local network.

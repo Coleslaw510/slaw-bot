@@ -34,6 +34,8 @@ final class AppStore: ObservableObject {
     @Published private(set) var isCreating = false
     @Published private(set) var createStage = ""
 
+    let notify = NotifyStore()
+
     private var pollTask: Task<Void, Never>?
     private var started = false
     private var refreshInFlight = false
@@ -87,6 +89,7 @@ final class AppStore: ObservableObject {
                 }
                 return lhs.updatedDate > rhs.updatedDate
             }
+            notify.track(conversations, serverURL: serverURL)
             isReachable = true
             lastError = nil
         } catch {
