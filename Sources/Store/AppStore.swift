@@ -4,9 +4,9 @@ import Combine
 @MainActor
 final class AppStore: ObservableObject {
     static let defaultServerURL = "http://localhost:3000"
-    private static let serverKey = "hands.serverURL"
-    private static let runtimeKey = "hands.runtimeOverride"
-    private static let tokenKey = "hands.accessToken"
+    private static let serverKey = "slawbot.serverURL"
+    private static let runtimeKey = "slawbot.runtimeOverride"
+    private static let tokenKey = "slawbot.accessToken"
 
     @Published var serverURL: String {
         didSet { UserDefaults.standard.set(serverURL, forKey: Self.serverKey) }

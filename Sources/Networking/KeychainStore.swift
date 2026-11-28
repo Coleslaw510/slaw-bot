@@ -3,7 +3,7 @@ import Security
 
 enum KeychainStore {
     private static var service: String {
-        Bundle.main.bundleIdentifier ?? "com.openhands.hands"
+        Bundle.main.bundleIdentifier ?? "com.slawbot.app"
     }
 
     static func read(_ key: String) -> String? {
