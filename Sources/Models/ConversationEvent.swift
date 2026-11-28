@@ -90,7 +90,10 @@ struct RawEvent {
         self.toolKind = toolKind
         self.toolCallId = json["tool_call_id"] as? String
         self.actionId = json["action_id"] as? String
-        self.detail = detail.map { String($0.prefix(1500)) }
+        // Tool output is trimmed hard, but a reply that arrives as a finish or
+        // message action is conversation text and must not be cut short.
+        let replyLimit = Self.isReply(kind: toolKind, name: toolName) ? 20_000 : 1500
+        self.detail = detail.map { String($0.prefix(replyLimit)) }
         self.output = output.map { String($0.prefix(4000)) }
         self.exitCode = exitCode
         self.failed = failed
@@ -130,6 +133,27 @@ struct RawEvent {
     var isAction: Bool {
         guard !isObservation else { return false }
         return lowerKind.contains("action") || (source == "agent" && detail != nil)
+    }
+
+    /// Actions whose payload is a chat reply rather than machine work. Their
+    /// text is shown as a normal message; every other tool stays hidden.
+    var isMessageAction: Bool {
+        Self.isReply(kind: toolKind, name: toolName)
+    }
+
+    var isFinishAction: Bool {
+        "\(toolKind ?? "") \(toolName ?? "")".lowercased().contains("finish")
+    }
+
+    /// Human-readable text carried by a finish/message action, nil for tools.
+    var humanText: String? {
+        guard isMessageAction, let text = detail?.trimmed, !text.isEmpty else { return nil }
+        return text
+    }
+
+    static func isReply(kind: String?, name: String?) -> Bool {
+        let label = "\(kind ?? "") \(name ?? "")".lowercased()
+        return label.contains("finish") || label.contains("message")
     }
 
     private static func text(from any: Any?) -> String? {

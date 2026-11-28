@@ -1,5 +1,9 @@
 import Foundation
 
+/// Builds the chat transcript. Only conversation text survives: the agent's
+/// tool calls and their output (terminal, file edits, search results) are
+/// deliberately dropped so the chat stays short and readable. Progress is
+/// shown by the "Working" indicator instead.
 enum ChatTimelineBuilder {
     struct Output {
         let items: [TimelineItem]
@@ -13,97 +17,61 @@ enum ChatTimelineBuilder {
         isExecuting: Bool
     ) -> Output {
         var items: [TimelineItem] = []
-        var actionIndex: [String: Int] = [:]
+        var lastReply: String?
+        var lastWasFinish = false
+        var lastWasError = false
+
+        func append(id: String, role: String, text: String, timestamp: Date?, isPending: Bool) {
+            let body = text.trimmed
+            guard !body.isEmpty else { return }
+            // A finish action usually repeats the reply that already arrived as
+            // a message event, so collapse consecutive identical replies.
+            if role == "user" {
+                lastReply = nil
+            } else if !isPending, body == lastReply {
+                return
+            }
+            if role != "user" { lastReply = body }
+            items.append(.message(MessageItem(
+                id: id,
+                role: role,
+                text: text,
+                timestamp: timestamp,
+                isPending: isPending
+            )))
+        }
 
         for event in orderedEvents {
             if event.isMessage, let text = event.text {
                 let role = event.role ?? event.source
-                items.append(.message(MessageItem(
-                    id: event.id,
-                    role: role,
-                    text: text,
-                    timestamp: event.timestamp,
-                    isPending: false
-                )))
+                lastWasFinish = false
+                lastWasError = false
+                append(id: event.id, role: role, text: text, timestamp: event.timestamp, isPending: false)
                 continue
             }
 
             if let errorText = event.errorText {
+                lastWasError = true
                 items.append(.error(ErrorItem(id: event.id, text: errorText)))
                 continue
             }
 
-            if event.isAction {
-                let tool = ToolItem(
-                    id: event.id,
-                    toolName: event.toolName ?? "Tool",
-                    kind: event.toolKind ?? "",
-                    detail: event.detail ?? "",
-                    output: "",
-                    exitCode: nil,
-                    failed: false,
-                    isObservation: false,
-                    timestamp: event.timestamp
-                )
-                let index = items.count
-                items.append(.tool(tool))
-                actionIndex[event.id] = index
-                if let callId = event.toolCallId {
-                    actionIndex["call:\(callId)"] = index
-                }
-                continue
+            // Everything else is tool noise: actions and observations are
+            // skipped, except replies that arrive as a finish/message action.
+            guard event.isAction else { continue }
+            lastWasFinish = event.isFinishAction
+            lastWasError = false
+            if let text = event.humanText {
+                append(id: "action-\(event.id)", role: "assistant", text: text, timestamp: event.timestamp, isPending: false)
             }
-
-            if event.isObservation {
-                let actionId = event.actionId ?? event.toolCallId
-                if let actionId,
-                   let index = actionIndex[actionId] ?? actionIndex["call:\(actionId)"],
-                   case .tool(var tool) = items[index] {
-                    tool.output = event.output ?? ""
-                    tool.exitCode = event.exitCode
-                    tool.failed = event.failed
-                    tool.isObservation = true
-                    items[index] = .tool(tool)
-                } else {
-                    items.append(.tool(ToolItem(
-                        id: event.id,
-                        toolName: event.toolName ?? "Result",
-                        kind: event.toolKind ?? "",
-                        detail: "",
-                        output: event.output ?? "",
-                        exitCode: event.exitCode,
-                        failed: event.failed,
-                        isObservation: true,
-                        timestamp: event.timestamp
-                    )))
-                }
-                continue
-            }
-
         }
 
-        items.append(contentsOf: pending.map { .message($0) })
-        let working = working(items: items, pending: pending, canChat: canChat, isExecuting: isExecuting)
+        for message in pending {
+            append(id: message.id, role: message.role, text: message.text, timestamp: message.timestamp, isPending: message.isPending)
+        }
+
+        let hasPending = pending.contains { $0.isPending }
+        let working = canChat && (hasPending || (isExecuting && !lastWasFinish && !lastWasError))
         return Output(items: items, isWorking: working)
-    }
-
-    private static func working(
-        items: [TimelineItem],
-        pending: [MessageItem],
-        canChat: Bool,
-        isExecuting: Bool
-    ) -> Bool {
-        guard canChat else { return false }
-        if pending.contains(where: { $0.isPending }) { return true }
-        guard let last = items.last else { return isExecuting }
-        switch last {
-        case .message(let message):
-            return message.isUser && isExecuting
-        case .tool(let tool):
-            let name = "\(tool.kind) \(tool.toolName)".lowercased()
-            return isExecuting && !name.contains("finish")
-        case .error:
-            return false
-        }
     }
 }
