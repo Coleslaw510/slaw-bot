@@ -1,6 +1,6 @@
-[![Build unsigned IPA](https://github.com/Coleslaw510/hands-ios/actions/workflows/build-ipa.yml/badge.svg)](https://github.com/Coleslaw510/hands-ios/actions/workflows/build-ipa.yml)
+[![Build unsigned IPA](https://github.com/Coleslaw510/slaw-bot/actions/workflows/build-ipa.yml/badge.svg)](https://github.com/Coleslaw510/slaw-bot/actions/workflows/build-ipa.yml)
 
-# Hands — iOS client for OpenHands
+# Slaw Bot — iOS client for OpenHands
 
 A native SwiftUI client for the OpenHands V1 API. It lists conversations with
 generated cartoon faces, opens a chat with live runtime events, creates new
@@ -19,14 +19,14 @@ connection, model profiles, the LLM key, and agent secrets.
 
 ```bash
 xcodegen generate
-open OpenHandsClient.xcodeproj
+open SlawBot.xcodeproj
 ```
 
 In Xcode:
 
-1. Select the `OpenHandsClient` target → Signing & Capabilities.
+1. Select the `SlawBot` target → Signing & Capabilities.
 2. Choose your Team and set a unique bundle identifier
-   (`com.openhands.hands` is only a default).
+   (`com.slawbot.app` is only a default).
 3. Select your device and Run.
 
 The app uses automatic signing and has no paid-account-only entitlements. A free
@@ -38,7 +38,7 @@ Apple ID works for a seven-day build. The project is generated from
 Every push to `main` builds an unsigned IPA on a macOS GitHub runner:
 
 ```
-https://github.com/Coleslaw510/hands-ios/releases/latest/download/Hands-unsigned.ipa
+https://github.com/Coleslaw510/slaw-bot/releases/latest/download/SlawBot-unsigned.ipa
 ```
 
 GitHub also keeps it as a workflow artifact. The IPA is unsigned, so sign it
@@ -50,7 +50,7 @@ installing.
 Open the gear button and set:
 
 - **Server URL** — include the host and port, for example
-  `http://192.168.1.20:3000` or `https://hands.example.com`.
+  `http://192.168.1.20:3000` or `https://slawbot.example.com`.
 - **Access token** — only if your server requires one. It is stored in the
   iOS Keychain.
 - **Runtime host** — optional. Only needed when the sandbox runtime port is

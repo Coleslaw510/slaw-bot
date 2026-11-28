@@ -12,7 +12,7 @@ struct AboutCard: View {
     var body: some View {
         SectionCard(title: "About") {
             VStack(spacing: 10) {
-                SettingsInfoRow(label: "App", value: "Hands \(version)")
+                SettingsInfoRow(label: "App", value: "Slaw Bot \(version)")
                 SettingsInfoRow(label: "Server", value: serverHost)
                 Divider().overlay(Theme.stroke)
                 Link(destination: URL(string: "https://docs.openhands.dev/")!) {

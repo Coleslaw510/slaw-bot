@@ -83,7 +83,7 @@ struct ConversationListView: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 7) {
-                Text("HANDS")
+                Text("SLAW BOT")
                     .font(.system(size: 10, weight: .bold, design: .rounded))
                     .tracking(2.4)
                     .foregroundStyle(Theme.accent)

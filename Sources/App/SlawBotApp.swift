@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 @MainActor
-struct OpenHandsClientApp: App {
+struct SlawBotApp: App {
     @StateObject private var store = AppStore()
 
     var body: some Scene {

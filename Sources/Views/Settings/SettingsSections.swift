@@ -47,7 +47,7 @@ struct ConnectionSettingsCard: View {
     let onReset: () -> Void
 
     var body: some View {
-        SectionCard(title: "Connection", subtitle: "Where Hands talks to OpenHands.") {
+        SectionCard(title: "Connection", subtitle: "Where Slaw Bot talks to OpenHands.") {
             VStack(spacing: 13) {
                 SettingsField(
                     label: "SERVER URL",

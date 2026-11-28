@@ -17,9 +17,9 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 40
     env:
-      SCHEME: OpenHandsClient
-      PROJECT: OpenHandsClient.xcodeproj
-      APP_NAME: OpenHandsClient.app
+      SCHEME: SlawBot
+      PROJECT: SlawBot.xcodeproj
+      APP_NAME: SlawBot.app
 
     steps:
       - uses: actions/checkout@v7
@@ -60,19 +60,19 @@ jobs:
         run: |
           APP="build/Build/Products/Release-iphoneos/$APP_NAME"
           test -d "$APP"
-          rm -rf Payload Hands-unsigned.ipa
+          rm -rf Payload SlawBot-unsigned.ipa
           mkdir -p Payload
           cp -R "$APP" Payload/
-          zip -qry Hands-unsigned.ipa Payload
-          ls -lh Hands-unsigned.ipa
+          zip -qry SlawBot-unsigned.ipa Payload
+          ls -lh SlawBot-unsigned.ipa
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Hands-unsigned-ipa
-          path: Hands-unsigned.ipa
+          name: SlawBot-unsigned.ipa
+          path: SlawBot-unsigned.ipa
           if-no-files-found: error
 
       - name: Publish release
@@ -81,13 +81,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create latest Hands-unsigned.ipa \
-            --title "Hands unsigned IPA (build ${{ github.run_number }})" \
+          gh release create latest SlawBot-unsigned.ipa \
+            --title "Slaw Bot unsigned IPA (build ${{ github.run_number }})" \
             --notes "Unsigned iOS build of Hands, produced by GitHub Actions.
 
           Self-sign before installing: Sideloadly, AltStore/SideStore, or your own
-          development certificate. The bundle identifier is com.openhands.hands.
+          development certificate. The bundle identifier is com.slawbot.app.
 
           Direct download:
-          https://github.com/${{ github.repository }}/releases/latest/download/Hands-unsigned.ipa"
+          https://github.com/${{ github.repository }}/releases/latest/download/SlawBot-unsigned.ipa"
 
