@@ -77,6 +77,16 @@ jobs:
             echo "ERROR: UIUserInterfaceStyle should not be set in Info.plist"
             exit 1
           fi
+          # Signulous reports "Unable to sign" for anything but CFBundleVersion 1.
+          # Builds 9-20 shipped 1 and installed; 21+ changed it and stopped
+          # signing. The build number in the release title comes from
+          # github.run_number, so nothing is lost by pinning this to 1.
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")
+          echo "CFBundleVersion: $VERSION"
+          if [ "$VERSION" != "1" ]; then
+            echo "ERROR: CFBundleVersion must stay 1 or Signulous cannot re-sign the IPA"
+            exit 1
+          fi
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7

@@ -44,8 +44,14 @@ https://github.com/Coleslaw510/slaw-bot/releases/latest/download/SlawBot-unsigne
 ```
 
 GitHub also keeps it as a workflow artifact. The IPA is unsigned, so sign it
-with Sideloadly, AltStore/SideStore, or your own development certificate before
-installing.
+with Signulous, Sideloadly, AltStore/SideStore, or your own development
+certificate before installing.
+
+Two package details are load-bearing for Signulous and are checked in CI:
+
+- `CFBundleVersion` must be `1`. Signers report "Unable to sign" for any other
+  value, so the build number lives in the release title instead.
+- `UIUserInterfaceStyle` must be absent so the app follows the system theme.
 
 ## Connect
 
