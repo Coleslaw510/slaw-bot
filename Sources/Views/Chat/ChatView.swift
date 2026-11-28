@@ -119,7 +119,7 @@ import UIKit
         case .archived, .error: return "This sandbox is closed"
         case .stopping: return "Sandbox is stopping…"
         case .unknown: return "Sandbox unavailable"
-        case .running: return "Message \(shortName)"
+        case .running: return "Send message to \(shortName)"
         }
     }
 
@@ -127,7 +127,7 @@ import UIKit
     private var shortName: String {
         let name = chat.conversation.displayTitle.trimmed
         guard !name.isEmpty else { return "the agent" }
-        return name.count > 24 ? String(name.prefix(23)) + "…" : name
+        return name.count > 20 ? String(name.prefix(19)) + "…" : name
     }
 
     private var menu: some View {
