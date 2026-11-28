@@ -29,6 +29,8 @@ struct SettingsView: View {
                             serverURL: store.serverURL
                         )
 
+                        AppearanceCard(mode: $store.appearance)
+
                         ConnectionSettingsCard(
                             serverURL: $serverDraft,
                             token: $tokenDraft,
@@ -99,7 +101,6 @@ struct SettingsView: View {
                     .environmentObject(store)
             }
         }
-        .preferredColorScheme(.dark)
     }
 
     private var keyIsSet: Bool {

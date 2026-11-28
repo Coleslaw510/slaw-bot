@@ -194,7 +194,6 @@ struct AddSecretSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
     }
 
     private var canSave: Bool {

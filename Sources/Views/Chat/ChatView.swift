@@ -14,6 +14,7 @@ import UIKit
 
     init(conversation: Conversation) {
         _chat = StateObject(wrappedValue: ChatStore(conversation: conversation))
+        _draft = State(initialValue: DraftStore.load(for: conversation.id))
     }
 
     var body: some View {
@@ -25,7 +26,6 @@ import UIKit
         .toolbar(.visible, for: .navigationBar)
         .toolbarBackground(Theme.backgroundTop, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 ChatHeader(conversation: chat.conversation)
@@ -50,7 +50,13 @@ import UIKit
         .task { @MainActor in
             chat.start(app: app)
         }
-        .onDisappear { chat.stop() }
+        .onDisappear {
+            DraftStore.save(draft, for: chat.conversation.id)
+            chat.stop()
+        }
+        .onChange(of: draft) { _, value in
+            DraftStore.save(value, for: chat.conversation.id)
+        }
         .onChange(of: app.conversations.first(where: { $0.id == chat.conversation.id })) { _, updated in
             if let updated { chat.updateConversation(updated) }
         }

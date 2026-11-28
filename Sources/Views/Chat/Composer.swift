@@ -19,7 +19,7 @@ struct Composer: View {
                 .padding(.vertical, 11)
                 .background(
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(Color.white.opacity(0.06))
+                        .fill(Theme.fieldFill)
                         .overlay(
                             RoundedRectangle(cornerRadius: 20, style: .continuous)
                                 .stroke(Theme.stroke, lineWidth: 1)
@@ -32,7 +32,7 @@ struct Composer: View {
 
             Button(action: sendIfPossible) {
                 ZStack {
-                    Circle().fill(canSend ? Theme.accent : Color.white.opacity(0.08))
+                    Circle().fill(canSend ? Theme.accent : Theme.iconFill)
                     if isSending {
                         ProgressView()
                             .tint(Theme.backgroundTop)

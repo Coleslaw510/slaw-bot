@@ -82,10 +82,38 @@ address. Allow it, or put both devices on the same VPN/Tailscale network.
   (write-only on the server).
 - Per-conversation cartoon avatars generated deterministically from the ID; no
   avatar image assets are required.
+- Appearance setting with System, Light and Dark. The whole interface, launch
+  screen and navigation bars follow the choice.
+- Unsent chat drafts are saved per conversation in `UserDefaults`, so leaving
+  a chat with the Back button and returning restores what you were typing.
+- DeepSeek balance in a menu at the top left of the home screen. Add a DeepSeek
+  API key once and the app reads the balance from the official
+  `GET /user/balance` endpoint; "Open usage" jumps to the web page for history.
+
+## Appearance and drafts
+
+Set **Appearance** in Settings to System, Light or Dark. Colors are resolved
+with dynamic `UIColor` values, so switching is instant and does not need a
+restart. `NSUserDefaults` stores the choice under `slawbot.appearance`.
+
+Chat drafts use `DraftStore` (`slawbot.draft.<conversation id>`). The composer
+saves on every change and on disappear, and clears the entry when a message is
+sent. If sending fails, the text is put back in the composer and stays saved.
+
+## DeepSeek balance
+
+The balance menu talks directly to `https://api.deepseek.com/user/balance` with
+`Authorization: Bearer <key>`. The key is the same one that runs DeepSeek
+models, created at platform.deepseek.com under API keys; it is stored only in
+the iOS Keychain (`slawbot.deepseekKey`) and never sent to the OpenHands
+server. The web usage page still needs a browser login, so the app links to it
+instead of scraping it.
 
 ## Security notes
 
 - The access token is kept in the Keychain, not in `UserDefaults`.
+- The DeepSeek API key for the balance menu is also kept in the Keychain and is
+  only sent to `api.deepseek.com`, never to the OpenHands server.
 - Secret values are only sent to the server; the API never returns them.
 - Prefer HTTPS or a private VPN/Tailscale link. The default HTTP server URL
   sends the bearer token in clear text on the local network.

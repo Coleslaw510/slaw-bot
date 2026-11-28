@@ -76,7 +76,7 @@ struct ToolRowView: View {
         .padding(12)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.white.opacity(0.035))
+                .fill(Theme.trackFill)
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .stroke(item.failed ? Theme.red.opacity(0.25) : Theme.stroke, lineWidth: 1)

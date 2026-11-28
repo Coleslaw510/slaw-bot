@@ -19,7 +19,7 @@ struct StatusDot: View {
             Circle()
                 .fill(Theme.statusColor(status))
                 .frame(width: size, height: size)
-                .overlay(Circle().stroke(.white.opacity(0.18), lineWidth: 0.5))
+                .overlay(Circle().stroke(Theme.strokeStrong, lineWidth: 0.5))
         }
         .onAppear {
             guard pulse, status == .running else { return }
@@ -65,7 +65,7 @@ struct TagChip: View {
         .foregroundStyle(Theme.textSecondary)
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
-        .background(Capsule().fill(Color.white.opacity(0.055)))
+        .background(Capsule().fill(Theme.chipFill))
     }
 }
 
@@ -79,7 +79,7 @@ struct IconButton: View {
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
                 .frame(width: 42, height: 42)
-                .background(Circle().fill(Color.white.opacity(0.07)))
+                .background(Circle().fill(Theme.iconFill))
                 .overlay(Circle().stroke(Theme.stroke, lineWidth: 1))
         }
         .buttonStyle(PressableStyle())

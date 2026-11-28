@@ -130,7 +130,7 @@ struct ModelSettingsCard: View {
                 .padding(12)
                 .background(
                     RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .fill(Color.white.opacity(0.04))
+                        .fill(Theme.trackFill)
                 )
 
                 SettingsField(
