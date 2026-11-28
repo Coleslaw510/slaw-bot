@@ -60,7 +60,7 @@ struct ChatTimelineView: View {
                     .padding(.vertical, 12)
                 }
                 .coordinateSpace(name: "chatScroll")
-                .defaultScrollAnchor(chat.timeline.isEmpty ? .top : .bottom)
+                .defaultScrollAnchor(.bottom)
                 .scrollDismissesKeyboard(.interactively)
                 .onPreferenceChange(BottomEdgeKey.self) { maxY in
                     let pinned = maxY <= outer.size.height + 90
@@ -79,8 +79,14 @@ struct ChatTimelineView: View {
                     scroll(proxy, animated: true)
                 }
                 .onChange(of: chat.isLoading) { _, loading in
-                    if !loading { scroll(proxy, animated: false) }
+                    guard !loading else { return }
+                    landOnLatest(proxy)
                 }
+                .onChange(of: chat.timeline.isEmpty) { _, empty in
+                    guard !empty else { return }
+                    landOnLatest(proxy)
+                }
+                .onAppear { landOnLatest(proxy) }
             }
         }
     }
@@ -94,6 +100,18 @@ struct ChatTimelineView: View {
             ToolRowView(item: tool)
         case .error(let error):
             ErrorBanner(message: error.text)
+        }
+    }
+
+    /// Opening a conversation should land on the newest message, not the top.
+    /// Two passes because the first happens before lazy rows are laid out.
+    private func landOnLatest(_ proxy: ScrollViewProxy) {
+        guard !chat.timeline.isEmpty else { return }
+        isPinnedToBottom = true
+        scroll(proxy, animated: false)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+            guard isPinnedToBottom else { return }
+            scroll(proxy, animated: false)
         }
     }
 

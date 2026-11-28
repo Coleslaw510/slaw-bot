@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct ConversationFeed: View {
+    @ObservedObject var previews: PreviewStore
+    @ObservedObject var unread: UnreadStore
+
     let query: String
     let active: [Conversation]
     let past: [Conversation]
@@ -120,6 +123,8 @@ struct ConversationFeed: View {
     private func row(_ conversation: Conversation) -> some View {
         ConversationRow(
             conversation: conversation,
+            preview: previews.preview(for: conversation.id),
+            isUnread: unread.isUnread(conversation),
             onOpen: { onOpen(conversation) },
             onPause: { onPause(conversation) },
             onResume: { onResume(conversation) },

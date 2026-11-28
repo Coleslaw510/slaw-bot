@@ -89,6 +89,22 @@ extension ChatStore {
         )
         if output.items != timeline { timeline = output.items }
         if output.isWorking != isWorking { isWorking = output.isWorking }
+        recordPreview(output.items)
+    }
+
+    /// Feeds the home list: the newest visible line becomes the row subtitle.
+    private func recordPreview(_ items: [TimelineItem]) {
+        guard let app else { return }
+        for item in items.reversed() {
+            guard case .message(let message) = item, !message.isPending else { continue }
+            app.previews.record(
+                message.text,
+                isUser: message.role == "user",
+                date: message.timestamp ?? Date(),
+                for: conversation.id
+            )
+            return
+        }
     }
 
     func markSent(_ placeholder: MessageItem) {

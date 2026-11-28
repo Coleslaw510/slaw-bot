@@ -35,10 +35,14 @@ final class AppStore: ObservableObject {
     @Published private(set) var createStage = ""
 
     let notify = NotifyStore()
+    let previews = PreviewStore()
+    let unread = UnreadStore()
 
     private var pollTask: Task<Void, Never>?
     private var started = false
     private var refreshInFlight = false
+    var backfillAllowed = true
+    var lastBackfill = Date.distantPast
 
     init() {
         let defaults = UserDefaults.standard
@@ -89,12 +93,16 @@ final class AppStore: ObservableObject {
                 }
                 return lhs.updatedDate > rhs.updatedDate
             }
+            unread.seed(conversations)
             notify.track(conversations, serverURL: serverURL)
             isReachable = true
             lastError = nil
         } catch {
             isReachable = false
             if !silent { lastError = error.localizedDescription }
+        }
+        if isReachable {
+            scheduleBackfill()
         }
     }
 
@@ -142,6 +150,8 @@ final class AppStore: ObservableObject {
         guard let client else { throw APIError.badURL }
         try await client.deleteConversation(id: conversation.id)
         conversations.removeAll { $0.id == conversation.id }
+        previews.forget(conversation.id)
+        unread.forget(conversation.id)
     }
 
     func pause(_ conversation: Conversation) async throws {

@@ -118,41 +118,83 @@ def log(text):
     print(f"{stamp} {text}", flush=True)
 
 
+def read_config(path):
+    """Reads a KEY=value file so the topic is not visible in `ps` args."""
+    values = {}
+    if not path:
+        return values
+    try:
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, value = line.partition("=")
+                values[key.strip().upper()] = value.strip().strip('"').strip("'")
+    except FileNotFoundError:
+        log(f"config file not found: {path}")
+    return values
+
+
 def main():
     parser = argparse.ArgumentParser(description="Push OpenHands task results to ntfy.")
-    parser.add_argument("--server", required=True, help="OpenHands server URL")
-    parser.add_argument("--topic", required=True, help="ntfy topic")
-    parser.add_argument("--ntfy", default="https://ntfy.sh", help="ntfy server")
-    parser.add_argument("--token", default="", help="OpenHands access token")
-    parser.add_argument("--ntfy-token", default="", help="ntfy access token")
-    parser.add_argument("--interval", type=int, default=20, help="seconds")
+    parser.add_argument("--config", help="KEY=value file with SERVER, TOPIC and friends")
+    parser.add_argument("--server", help="OpenHands server URL")
+    parser.add_argument("--topic", help="ntfy topic")
+    parser.add_argument("--ntfy", help="ntfy server")
+    parser.add_argument("--token", help="OpenHands access token")
+    parser.add_argument("--ntfy-token", help="ntfy access token")
+    parser.add_argument("--interval", type=int, help="seconds")
+    parser.add_argument("--once", action="store_true", help="scan once and exit")
     args = parser.parse_args()
 
-    server = args.server.rstrip("/")
+    config = read_config(args.config)
+    server = args.server or config.get("SERVER")
+    topic = args.topic or config.get("TOPIC")
+    ntfy = args.ntfy or config.get("NTFY") or "https://ntfy.sh"
+    token = args.token or config.get("TOKEN") or ""
+    ntfy_token = args.ntfy_token or config.get("NTFY_TOKEN") or ""
+    interval = args.interval or int(config.get("INTERVAL") or 20)
+    if not server or not topic:
+        parser.error("--server and --topic are required (or set SERVER and TOPIC in --config)")
+
+    server = server.rstrip("/")
     tracker = Tracker()
-    log(f"watching {server} every {args.interval}s -> {args.ntfy}/{args.topic}")
+    log(f"watching {server} every {interval}s -> {ntfy}/{topic}")
+    scans = 0
 
     while True:
         try:
-            items = fetch_conversations(server, args.token)
+            items = fetch_conversations(server, token)
         except (urllib.error.URLError, urllib.error.HTTPError, ValueError) as error:
             log(f"server unreachable: {error}")
-            time.sleep(args.interval)
+            if args.once:
+                return 1
+            time.sleep(interval)
             continue
+
+        scans += 1
+        busy = sum(1 for item in items
+                   if (item.get("execution_status") or "") in RUNNING)
+        if scans % 15 == 0:
+            log(f"alive: {len(items)} conversations, {busy} running")
 
         for event in tracker.scan(items, time.time()):
             try:
-                publish(args.ntfy, args.topic, event["message"], event["title"],
-                        event["priority"], event["tags"], args.ntfy_token)
+                publish(ntfy, topic, event["message"], event["title"],
+                        event["priority"], event["tags"], ntfy_token)
                 log(f"sent {event['title']}: {event['message'].splitlines()[0]}")
             except (urllib.error.URLError, urllib.error.HTTPError) as error:
                 log(f"ntfy rejected the message: {error}")
 
-        time.sleep(args.interval)
+        if args.once:
+            log(f"scanned {len(items)} conversations")
+            return 0
+        time.sleep(interval)
 
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
     except KeyboardInterrupt:
         sys.exit(0)

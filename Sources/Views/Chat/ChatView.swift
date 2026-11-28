@@ -48,7 +48,14 @@ import UIKit
             }
         }
         .task { @MainActor in
+            app.unread.markRead(chat.conversation)
             chat.start(app: app)
+        }
+        .onChange(of: chat.timeline.last?.id) { _, _ in
+            app.unread.markRead(chat.conversation)
+        }
+        .onChange(of: chat.conversation.updatedDate) { _, _ in
+            app.unread.markRead(chat.conversation)
         }
         .onDisappear {
             DraftStore.save(draft, for: chat.conversation.id)
@@ -106,8 +113,15 @@ import UIKit
         case .archived, .error: return "This sandbox is closed"
         case .stopping: return "Sandbox is stopping…"
         case .unknown: return "Sandbox unavailable"
-        case .running: return "Message the agent…"
+        case .running: return "Message \(shortName)"
         }
+    }
+
+    /// Uses the conversation name so the box reads like a chat thread.
+    private var shortName: String {
+        let name = chat.conversation.displayTitle.trimmed
+        guard !name.isEmpty else { return "the agent" }
+        return name.count > 24 ? String(name.prefix(23)) + "…" : name
     }
 
     private var menu: some View {

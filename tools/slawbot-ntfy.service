@@ -1,0 +1,21 @@
+[Unit]
+Description=Slaw Bot ntfy notifier (OpenHands task finished/failed)
+Documentation=https://github.com/Coleslaw510/slaw-bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/slawbot/ntfy-watch.conf
+ExecStart=/usr/bin/env python3 /opt/slawbot/ntfy_watch.py --config /etc/slawbot/ntfy-watch.conf
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+# Only the config is readable; the topic never appears in process arguments.
+ProtectProc=invisible
+
+[Install]
+WantedBy=multi-user.target

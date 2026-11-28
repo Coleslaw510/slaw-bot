@@ -2,9 +2,11 @@
 
 # Slaw Bot — iOS client for OpenHands
 
-A native SwiftUI client for the OpenHands V1 API. It lists conversations with
-generated cartoon faces, opens a chat with live runtime events, creates new
-sandboxes, and pauses or resumes them. Closing a conversation deletes it and
+A native SwiftUI client for the OpenHands V1 API. The home list works like a
+messages app: each conversation shows its latest line, an unread dot, and a
+relative time. Opening a thread lands on the newest message, and the composer
+is named after the thread ("Message Jarvis"). It creates new sandboxes and
+pauses or resumes them. Closing a conversation deletes it and
 releases its sandbox when nothing else uses it. Settings cover the server
 connection, model profiles, the LLM key, and agent secrets.
 
@@ -133,18 +135,30 @@ because JSON sent to `/{topic}` would be shown as raw text.
 ### Notifications while the phone is locked
 
 iOS suspends the app in the background, so Slaw Bot can only notice a finished
-task while it is running. For locked-screen delivery, run the watcher on any
+task while it is running. For locked-screen delivery, run the watcher on an
 always-on machine — the OpenHands host is the obvious choice:
 
 ```bash
-python3 tools/ntfy_watch.py --server http://100.123.198.55:3000 \
-  --topic slawbot-xxxxxxxxxxxx --interval 20
+sudo ./tools/install_watcher.sh --server http://100.123.198.55:3000
+```
+
+The installer prints the topic, then keeps the watcher running: a `systemd`
+service where systemd is available, otherwise a supervised background loop with
+a `cron` restart entry. Rerun it to change the server; it keeps the existing
+topic. Settings live in `/etc/slawbot/ntfy-watch.conf` (mode 0600) so the topic
+never shows up in `ps`.
+
+Paste the printed topic into Slaw Bot → Settings → Notifications, and subscribe
+to it in ntfy. To run it by hand:
+
+```bash
+python3 tools/ntfy_watch.py --config /etc/slawbot/ntfy-watch.conf
+python3 tools/ntfy_watch.py --config /etc/slawbot/ntfy-watch.conf --once
 ```
 
 It polls `app-conversations/search`, tracks `execution_status` transitions, and
-publishes the same kind of message. Run it under `systemd`, `launchd`, `tmux`,
-or `nohup`. `--token` covers a server that needs an access token and
-`--ntfy-token` covers a protected topic.
+publishes the same kind of message. `--token` covers a server that needs an
+access token and `--ntfy-token` covers a protected topic.
 
 ## Security notes
 
@@ -155,6 +169,8 @@ or `nohup`. `--token` covers a server that needs an access token and
   topic name is not secret from the server, but it acts as the only secret on
   public ntfy.sh, so treat it like a password.
 - Secret values are only sent to the server; the API never returns them.
+- `/etc/slawbot/ntfy-watch.conf` holds the watcher topic and is readable only by
+  root. The background loop runs as root, so the file is not world-readable.
 - Prefer HTTPS or a private VPN/Tailscale link. The default HTTP server URL
   sends the bearer token in clear text on the local network.
 - The app ships with ATS allowing HTTP so a LAN OpenHands server works. Remove

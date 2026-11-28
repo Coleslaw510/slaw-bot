@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ConversationRow: View {
     let conversation: Conversation
+    let preview: MessagePreview?
+    let isUnread: Bool
     let onOpen: () -> Void
     let onPause: () -> Void
     let onResume: () -> Void
@@ -20,35 +22,68 @@ struct ConversationRow: View {
     }
 
     private var content: some View {
-        HStack(spacing: 14) {
+        HStack(alignment: .top, spacing: 14) {
             AvatarImage(seed: conversation.id, size: 54)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Text(conversation.displayTitle)
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Theme.textPrimary)
-                        .lineLimit(1)
-                    if conversation.isExecuting { WorkingBars() }
-                    Spacer(minLength: 4)
-                    Text(conversation.updatedDate.relativeShort)
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundStyle(Theme.textTertiary)
-                }
-                HStack(spacing: 6) {
-                    StatusDot(status: conversation.status, size: 6, pulse: true)
-                    Text(conversation.status.label)
-                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                        .foregroundStyle(Theme.statusColor(conversation.status))
-                    Text("·")
-                        .font(.system(size: 11.5, weight: .bold))
-                        .foregroundStyle(Theme.textTertiary)
-                    Text(conversation.displayModel)
-                        .font(.system(size: 11.5, design: .monospaced))
-                        .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(1)
-                }
+            VStack(alignment: .leading, spacing: 5) {
+                header
+                subtitle
+                footer
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Text(conversation.displayTitle)
+                .font(.system(size: 16, weight: isUnread ? .bold : .semibold, design: .rounded))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+            if conversation.isExecuting { WorkingBars() }
+            Spacer(minLength: 4)
+            Text(conversation.updatedDate.relativeShort)
+                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .foregroundStyle(isUnread ? Theme.blue : Theme.textTertiary)
+        }
+    }
+
+    private var subtitle: some View {
+        HStack(alignment: .center, spacing: 8) {
+            if let preview {
+                Text(preview.isUser ? "You: \(preview.singleLine)" : preview.singleLine)
+                    .font(.system(size: 13.5, weight: isUnread ? .medium : .regular))
+                    .foregroundStyle(isUnread ? Theme.textPrimary : Theme.textSecondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            } else {
+                Text(conversation.status.label)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Theme.textTertiary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            if isUnread {
+                Circle()
+                    .fill(Theme.blue)
+                    .frame(width: 9, height: 9)
+                    .accessibilityLabel("Unread")
+            }
+        }
+    }
+
+    private var footer: some View {
+        HStack(spacing: 6) {
+            StatusDot(status: conversation.status, size: 6, pulse: true)
+            Text(conversation.status.label)
+                .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                .foregroundStyle(Theme.statusColor(conversation.status))
+            Text("·")
+                .font(.system(size: 11.5, weight: .bold))
+                .foregroundStyle(Theme.textTertiary)
+            Text(conversation.displayModel)
+                .font(.system(size: 11.5, design: .monospaced))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
         }
     }
 

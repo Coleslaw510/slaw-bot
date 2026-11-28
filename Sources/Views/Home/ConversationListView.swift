@@ -128,6 +128,8 @@ import UIKit
 
     private var feed: some View {
         ConversationFeed(
+            previews: store.previews,
+            unread: store.unread,
             query: query,
             active: active,
             past: past,
