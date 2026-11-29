@@ -146,7 +146,7 @@ struct ConversationFeed: View {
         switch filter {
         case .all: return all
         case .working: return all.filter { $0.isExecuting || $0.status == .starting }
-        case .unread: return all.filter { unread.isUnread($0) }
+        case .unread: return all.filter { unread.isUnread($0, preview: previews.preview(for: $0.id)) }
         }
     }
 
@@ -205,7 +205,7 @@ struct ConversationFeed: View {
             conversation: conversation,
             preview: previews.preview(for: conversation.id),
             activityLine: activity.line(for: conversation.id),
-            isUnread: unread.isUnread(conversation),
+            isUnread: unread.isUnread(conversation, preview: previews.preview(for: conversation.id)),
             onOpen: { onOpen(conversation) },
             onPause: { onPause(conversation) },
             onResume: { onResume(conversation) },

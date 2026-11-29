@@ -7,6 +7,8 @@ extension ChatStore {
         var status = conversation.executionStatus
         var changed = false
         var pendingChanged = false
+        var fresh: [RawEvent] = []
+        var borrowed: [String: Int] = [:]
 
         func noteStatus(_ next: String?, at date: Date) {
             guard let next, date >= statusAt else { return }
@@ -25,12 +27,12 @@ extension ChatStore {
             }
             guard !event.isHidden, events[event.id] == nil else { continue }
 
-            events[event.id] = event
-            ordered.append(event)
-            needsReorder = true
+            fresh.append(event)
             changed = true
 
-            if event.isMessage, event.role == "user" {
+            if event.isMessage, event.role == "user",
+               let match = pending.first(where: { sameTurn($0.text, event.text ?? "") }) {
+                borrowed[event.id] = match.sequence
                 pendingChanged = removePending(matching: event.text) || pendingChanged
             }
             if event.isFinishAction || (event.isMessage && event.role == "assistant") {
@@ -41,6 +43,20 @@ extension ChatStore {
             if event.timestamp > (lastEventTimestamp ?? .distantPast) {
                 lastEventTimestamp = event.timestamp
             }
+        }
+
+        if !fresh.isEmpty {
+            fresh.sort { lhs, rhs in
+                let gap = lhs.timestamp.timeIntervalSince(rhs.timestamp)
+                if abs(gap) > 1 { return lhs.timestamp < rhs.timestamp }
+                return lhs.id < rhs.id
+            }
+            for var event in fresh {
+                event.sequence = borrowed[event.id] ?? takeSequence()
+                events[event.id] = event
+                ordered.append(event)
+            }
+            needsReorder = true
         }
 
         if status != conversation.executionStatus {
@@ -131,6 +147,7 @@ extension ChatStore {
                 text: message.text,
                 timestamp: message.timestamp,
                 isPending: message.isPending,
+                sequence: message.sequence,
                 thumbnails: thumbs
             ))
         }
@@ -141,16 +158,12 @@ extension ChatStore {
         guard let app else { return }
         for item in items.reversed() {
             guard case .message(let message) = item, !message.isPending else { continue }
-            let previous = app.previews.preview(for: conversation.id)?.text
             app.previews.record(
                 message.text,
                 isUser: message.role == "user",
                 date: message.timestamp ?? Date(),
                 for: conversation.id
             )
-            if conversation.id != app.openChatId, let previous, previous != message.text.trimmed {
-                app.unread.markActivity(conversation.id)
-            }
             return
         }
     }
@@ -163,7 +176,8 @@ extension ChatStore {
             role: placeholder.role,
             text: placeholder.text,
             timestamp: placeholder.timestamp,
-            isPending: false
+            isPending: false,
+            sequence: placeholder.sequence
         )
         rebuild()
     }
@@ -172,12 +186,20 @@ extension ChatStore {
     func removePending(matching text: String?) -> Bool {
         guard let text = text?.trimmed, !text.isEmpty else { return false }
         guard let index = pending.firstIndex(where: { item in
-            let body = item.text.trimmed
-            return !body.isEmpty && (text == body || text.hasPrefix(body))
+            sameTurn(item.text, text)
         }) else {
             return false
         }
         pending.remove(at: index)
         return true
+    }
+
+    /// The server echo often differs by blank lines or a wrapped URL.
+    private func sameTurn(_ local: String, _ remote: String) -> Bool {
+        let left = local.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let right = remote.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !left.isEmpty, !right.isEmpty else { return false }
+        if left == right || right.hasPrefix(left) || left.hasPrefix(right) { return true }
+        return left.count > 24 && (right.contains(left) || left.contains(right))
     }
 }

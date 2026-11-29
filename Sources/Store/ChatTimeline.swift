@@ -19,7 +19,7 @@ enum ChatTimelineBuilder {
         var items: [TimelineItem] = []
         var lastReply: String?
 
-        func append(id: String, role: String, text: String, timestamp: Date?, isPending: Bool) {
+        func append(id: String, role: String, text: String, timestamp: Date?, isPending: Bool, sequence: Int) {
             let body = text.trimmed
             guard !body.isEmpty else { return }
             if role == "user" {
@@ -33,7 +33,8 @@ enum ChatTimelineBuilder {
                 role: role,
                 text: text,
                 timestamp: timestamp,
-                isPending: isPending
+                isPending: isPending,
+                sequence: sequence
             )))
         }
 
@@ -44,7 +45,8 @@ enum ChatTimelineBuilder {
                     role: event.role ?? event.source,
                     text: text,
                     timestamp: event.timestamp,
-                    isPending: false
+                    isPending: false,
+                    sequence: event.sequence
                 )
                 continue
             }
@@ -52,7 +54,14 @@ enum ChatTimelineBuilder {
                 continue
             }
             guard event.isAction, let text = event.humanText else { continue }
-            append(id: "action-\(event.id)", role: "assistant", text: text, timestamp: event.timestamp, isPending: false)
+            append(
+                id: "action-\(event.id)",
+                role: "assistant",
+                text: text,
+                timestamp: event.timestamp,
+                isPending: false,
+                sequence: event.sequence
+            )
         }
 
         for message in pending {
@@ -61,8 +70,15 @@ enum ChatTimelineBuilder {
                 role: message.role,
                 text: message.text,
                 timestamp: message.timestamp,
-                isPending: message.isPending
+                isPending: message.isPending,
+                sequence: message.sequence
             )
+        }
+        items.sort { lhs, rhs in
+            let left = sequence(of: lhs)
+            let right = sequence(of: rhs)
+            if left != right { return left < right }
+            return time(of: lhs) < time(of: rhs)
         }
 
         let hasPending = pending.contains { $0.isPending }
@@ -75,5 +91,15 @@ enum ChatTimelineBuilder {
             lastSignal: lastSignal
         )
         return Output(items: items, activity: activity)
+    }
+
+    private static func sequence(of item: TimelineItem) -> Int {
+        if case .message(let message) = item { return message.sequence }
+        return 0
+    }
+
+    private static func time(of item: TimelineItem) -> Date {
+        if case .message(let message) = item { return message.timestamp ?? .distantPast }
+        return .distantPast
     }
 }

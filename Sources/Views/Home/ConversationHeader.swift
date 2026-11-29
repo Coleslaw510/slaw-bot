@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ConversationHeader: View {
     @ObservedObject var unread: UnreadStore
+    @ObservedObject var previews: PreviewStore
     let conversations: [Conversation]
     let reachable: Bool
     let host: String
@@ -10,7 +11,7 @@ struct ConversationHeader: View {
     let onBalance: () -> Void
     let onSettings: () -> Void
 
-    private var unreadCount: Int { unread.unreadCount(in: conversations) }
+    private var unreadCount: Int { unread.unreadCount(in: conversations, previews: previews.entries) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

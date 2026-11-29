@@ -34,6 +34,7 @@ import UIKit
                     LazyVStack(alignment: .leading, spacing: 18) {
                         ConversationHeader(
                             unread: store.unread,
+                            previews: store.previews,
                             conversations: store.conversations,
                             reachable: store.isReachable,
                             host: hostLabel,

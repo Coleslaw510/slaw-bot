@@ -36,6 +36,13 @@ final class ChatStore: ObservableObject {
     var needsReorder = false
     var lastEventTimestamp: Date?
     var statusAt = Date.distantPast
+    var nextSequence = 1
+
+    func takeSequence() -> Int {
+        let value = nextSequence
+        nextSequence += 1
+        return value
+    }
     var runtimeFailures = 0
 
     var active = false
