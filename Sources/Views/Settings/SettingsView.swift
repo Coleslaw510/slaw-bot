@@ -29,6 +29,10 @@ struct SettingsView: View {
                             serverURL: store.serverURL
                         )
 
+                        if let status {
+                            SettingsStatusLine(message: status, success: statusIsSuccess)
+                        }
+
                         AppearanceCard(mode: $store.appearance)
 
                         NotifyCard(notify: store.notify)

@@ -89,7 +89,7 @@ extension APIClient {
         request.timeoutInterval = 12
         request.setValue(key, forHTTPHeaderField: "X-Session-API-Key")
         do {
-            let (_, response) = try await URLSession.shared.data(for: request)
+            let (_, response) = try await NetworkSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else {
                 return "No response from \(base.absoluteString)"
             }

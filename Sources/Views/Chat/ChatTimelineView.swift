@@ -40,8 +40,9 @@ struct ChatTimelineView: View {
                             row(item).id(item.id)
                         }
 
-                        if chat.isWorking {
-                            ThinkingIndicator().id("working")
+                        if chat.activity.showsCard {
+                            ActivityCard(activity: chat.activity, signal: chat.lastSignal)
+                                .id("working")
                         }
 
                         Color.clear
@@ -62,6 +63,7 @@ struct ChatTimelineView: View {
                 .coordinateSpace(name: "chatScroll")
                 .defaultScrollAnchor(.bottom)
                 .scrollDismissesKeyboard(.interactively)
+                .refreshable { await chat.reload() }
                 .onPreferenceChange(BottomEdgeKey.self) { maxY in
                     let pinned = maxY <= outer.size.height + 90
                     if pinned != isPinnedToBottom { isPinnedToBottom = pinned }
@@ -70,7 +72,11 @@ struct ChatTimelineView: View {
                     guard isPinnedToBottom else { return }
                     scroll(proxy, animated: true)
                 }
-                .onChange(of: chat.isWorking) { _, _ in
+                .onChange(of: chat.activity.headline) { _, _ in
+                    guard isPinnedToBottom else { return }
+                    scroll(proxy, animated: true)
+                }
+                .onChange(of: chat.activity.phase) { _, _ in
                     guard isPinnedToBottom else { return }
                     scroll(proxy, animated: true)
                 }

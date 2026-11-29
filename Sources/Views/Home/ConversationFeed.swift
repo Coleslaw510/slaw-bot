@@ -1,10 +1,22 @@
 import SwiftUI
 
+enum ConversationFilter: String, CaseIterable, Identifiable {
+    case all = "All"
+    case working = "Working"
+    case unread = "New"
+
+    var id: String { rawValue }
+}
+
 struct ConversationFeed: View {
     @ObservedObject var previews: PreviewStore
     @ObservedObject var unread: UnreadStore
+    @ObservedObject var activity: ActivityStore
 
     let query: String
+    let refreshError: String?
+    let hasOlder: Bool
+    let onLoadOlder: () -> Void
     let active: [Conversation]
     let past: [Conversation]
     let isLoading: Bool
@@ -20,6 +32,7 @@ struct ConversationFeed: View {
     let onClose: (Conversation) -> Void
 
     @State private var showArchived = false
+    @State private var filter: ConversationFilter = .all
 
     private var archived: [Conversation] {
         past.filter { $0.status == .archived || $0.status == .unknown }
@@ -52,7 +65,13 @@ struct ConversationFeed: View {
                 if query.isEmpty { onNew() } else { onClearSearch() }
             }
         } else {
-            if active.isEmpty && visiblePast.isEmpty {
+            filterBar
+            if let refreshError {
+                ErrorBanner(message: refreshError)
+            }
+            if filter != .all {
+                filteredList
+            } else if active.isEmpty && visiblePast.isEmpty {
                 EmptyStateView(
                     seed: "hands-no-active",
                     title: query.isEmpty ? "No active conversations" : "Nothing matches",
@@ -80,7 +99,68 @@ struct ConversationFeed: View {
             if !archived.isEmpty {
                 archiveToggle
             }
+            if hasOlder { olderButton }
         }
+    }
+
+    private var filterBar: some View {
+        HStack(spacing: 8) {
+            ForEach(ConversationFilter.allCases) { item in
+                Button {
+                    filter = item
+                } label: {
+                    Text(item.rawValue)
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(filter == item ? Theme.backgroundTop : Theme.textSecondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(filter == item ? Theme.accent : Theme.fieldFill))
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+        }
+    }
+
+    @ViewBuilder
+    private var filteredList: some View {
+        let rows = filteredRows
+        if rows.isEmpty {
+            EmptyStateView(
+                seed: "hands-filter",
+                title: filter == .unread ? "No new messages" : "Nothing in progress",
+                message: filter == .unread
+                    ? "A blue New badge shows up when a run finishes or changes while you are away."
+                    : "Running conversations will collect here."
+            )
+        } else {
+            section(title: filter.rawValue, count: rows.count)
+            ForEach(rows) { conversation in
+                row(conversation)
+            }
+        }
+    }
+
+    private var filteredRows: [Conversation] {
+        let all = active + past
+        switch filter {
+        case .all: return all
+        case .working: return all.filter { $0.isExecuting || $0.status == .starting }
+        case .unread: return all.filter { unread.isUnread($0) }
+        }
+    }
+
+    private var olderButton: some View {
+        Button(action: onLoadOlder) {
+            Text("Load older conversations")
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .foregroundStyle(Theme.textSecondary)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(Capsule().fill(Theme.fieldFill))
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
     }
 
     private var archiveToggle: some View {
@@ -124,6 +204,7 @@ struct ConversationFeed: View {
         ConversationRow(
             conversation: conversation,
             preview: previews.preview(for: conversation.id),
+            activityLine: activity.line(for: conversation.id),
             isUnread: unread.isUnread(conversation),
             onOpen: { onOpen(conversation) },
             onPause: { onPause(conversation) },

@@ -71,17 +71,24 @@ address. Allow it, or put both devices on the same VPN/Tailscale network.
 
 ## What works
 
-- Conversation search with Active/Recent sections, search, pull to refresh.
-  Archived and missing conversations are tucked behind a count toggle.
+- Conversation list with Active/Recent sections, search, All/Working/New filters,
+  pull to refresh, and older pages beyond the first hundred. Archived and
+  missing conversations stay behind a count toggle.
 - New conversation with optional title and prompt; polls the start task until
   the sandbox is ready.
-- Chat history loading, sending through the app server, and a runtime fallback
-  send if that route fails.
+- Chat history loading (newest events first), sending through the app server,
+  and a runtime fallback send if that route fails.
+- Photos and files from the phone. Photos are sent as image content the model
+  can see, and every attachment is also copied into the sandbox at
+  `/workspace/uploads/` when the runtime port is reachable. A photo still sends
+  if that copy fails. Other files need the runtime.
 - Live events from
   `ws(s)://<runtime>/sockets/events/<id>?resend_all=true&session_api_key=...`,
-  with the same session key in the `X-Session-API-Key` header. If live events
-  stay unavailable, the app falls back to app-server event history when that
-  history exists and shows a retry banner.
+  with the same session key in the `X-Session-API-Key` header. The thread shows
+  each tool call, the agent's thought, the task-tracker plan, and how long it
+  has been since the last event, so a run that has gone quiet looks different
+  from one that is still streaming. If live events stay unavailable, the app
+  polls and backs off when the runtime port is unreachable.
 - Pause/resume sandbox, rename, copy conversation ID, and close (delete) a
   conversation with confirmation. Closing deletes the conversation and
   releases its sandbox when no other conversation shares it. Archived records
@@ -200,6 +207,28 @@ The client uses these V1 endpoints:
 - `GET /api/v1/secrets/search`, `POST /api/v1/secrets`, `DELETE /api/v1/secrets/{name}`
 - `GET /api/v1/conversation/{id}/events/search`
 - Runtime: `POST /api/conversations/{id}/events`, `WS /sockets/events/{id}`
+- Runtime files: `POST /api/file/upload?path=`
+
+## What the phone cannot force the agent to say
+
+The status card can only show a plan, a thought, or a current action when the
+server emits them. OpenHands puts those on `ActionEvent` (`thought`, `summary`)
+and on `TaskTrackerAction` (`task_list`). While the model is still deciding,
+the card says "Planning the next step" and counts seconds since the last event.
+
+To make the agent announce the plan before it acts, add this to the agent
+prompt or a skill on the OpenHands host:
+
+```text
+Before any other tool, update the task tracker with the plan. Put the immediate
+next action in the thought field of every tool call, in one sentence.
+```
+
+That is a server-side prompt change. The iOS app already renders it.
+
+Image understanding also requires a vision-capable model. The app sends
+`ImageContent` data URLs either way. Non-image files are not inlined into the
+model context; the agent reads them from the sandbox path in the message.
 
 ## Live chat needs the runtime port
 
