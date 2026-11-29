@@ -78,15 +78,11 @@ extension AppStore {
             if case .message(let message) = item, !message.isPending { return message }
             return nil
         }).first else { return }
-        let previous = previews.preview(for: conversation.id)?.text
         previews.record(
             last.text,
             isUser: last.role == "user",
             date: last.timestamp ?? conversation.updatedDate,
             for: conversation.id
         )
-        if conversation.id != openChatId, let previous, previous != last.text.trimmed {
-            unread.markActivity(conversation.id)
-        }
     }
 }

@@ -10,6 +10,8 @@ final class UnreadStore: ObservableObject {
     private static let readKey = "slawbot.lastRead"
     private static let activityKey = "slawbot.activity"
     private static let snapshotKey = "slawbot.readSnapshots"
+    private static let seenKey = "slawbot.seenPreview"
+    private static let baselineKey = "slawbot.seenBaselined"
     private static let seededKey = "slawbot.lastReadSeededAt"
     private static let limit = 400
 
@@ -22,21 +24,26 @@ final class UnreadStore: ObservableObject {
     @Published private(set) var lastRead: [String: Date]
     @Published private(set) var activity: [String: Date]
     private var snapshots: [String: Snapshot]
+    /// Fingerprint of the assistant line the user has actually seen.
+    private var seen: [String: String]
 
     init() {
         lastRead = Self.loadDates(Self.readKey)
         activity = Self.loadDates(Self.activityKey)
         snapshots = Self.loadSnapshots()
+        seen = Self.loadSeen()
     }
 
-    func isUnread(_ conversation: Conversation) -> Bool {
+    func isUnread(_ conversation: Conversation, preview: MessagePreview?) -> Bool {
         guard conversation.status != .archived else { return false }
-        let changed = activity[conversation.id] ?? .distantPast
-        return changed > (lastRead[conversation.id] ?? .distantPast)
+        guard let preview, !preview.isUser else { return false }
+        guard UserDefaults.standard.bool(forKey: Self.baselineKey) else { return false }
+        guard let known = seen[conversation.id] else { return true }
+        return known != Self.fingerprint(preview.text)
     }
 
-    func unreadCount(in conversations: [Conversation]) -> Int {
-        conversations.reduce(0) { $0 + (isUnread($1) ? 1 : 0) }
+    func unreadCount(in conversations: [Conversation], previews: [String: MessagePreview]) -> Int {
+        conversations.reduce(0) { $0 + (isUnread($1, preview: previews[$1.id]) ? 1 : 0) }
     }
 
     func markActivity(_ conversationId: String, at date: Date = Date()) {
@@ -45,11 +52,17 @@ final class UnreadStore: ObservableObject {
         persistMarks()
     }
 
-    func markRead(_ conversation: Conversation) {
-        markRead(conversation, at: Date())
+    func markRead(_ conversation: Conversation, preview: MessagePreview? = nil) {
+        markRead(conversation, at: Date(), preview: preview)
     }
 
-    func markRead(_ conversation: Conversation, at date: Date) {
+    func markRead(_ conversation: Conversation, at date: Date, preview: MessagePreview? = nil) {
+        if let preview, !preview.isUser {
+            seen[conversation.id] = Self.fingerprint(preview.text)
+        } else if seen[conversation.id] == nil {
+            seen[conversation.id] = ""
+        }
+        persistSeen()
         guard lastRead[conversation.id] ?? .distantPast < date else { return }
         lastRead[conversation.id] = date
         persistMarks()
@@ -64,33 +77,34 @@ final class UnreadStore: ObservableObject {
         openChatId: String?,
         announceNew: Bool = true
     ) {
-        if snapshots.isEmpty {
+        if !UserDefaults.standard.bool(forKey: Self.baselineKey) {
             for conversation in conversations {
-                snapshots[conversation.id] = snapshot(conversation, previews: previews)
-                if Self.seededAt == nil {
-                    lastRead[conversation.id] = Date()
+                if let preview = previews[conversation.id], !preview.isUser {
+                    seen[conversation.id] = Self.fingerprint(preview.text)
+                } else {
+                    seen[conversation.id] = ""
                 }
+                snapshots[conversation.id] = snapshot(conversation, previews: previews)
             }
+            UserDefaults.standard.set(true, forKey: Self.baselineKey)
             if Self.seededAt == nil {
                 UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.seededKey)
             }
-            persistMarks()
+            persistSeen()
             persistSnapshots()
             return
         }
 
         for conversation in conversations {
-            let next = snapshot(conversation, previews: previews)
-            if let previous = snapshots[conversation.id] {
-                let hidden = conversation.id == openChatId || conversation.status == .archived
-                if !hidden && changed(previous, next) {
-                    markActivity(conversation.id)
-                }
-            } else if announceNew && conversation.id != openChatId && conversation.status != .archived {
-                markActivity(conversation.id)
+            snapshots[conversation.id] = snapshot(conversation, previews: previews)
+            let preview = previews[conversation.id]
+            if conversation.id == openChatId, let preview, !preview.isUser {
+                seen[conversation.id] = Self.fingerprint(preview.text)
+            } else if !announceNew, seen[conversation.id] == nil {
+                seen[conversation.id] = preview.flatMap { $0.isUser ? nil : Self.fingerprint($0.text) } ?? ""
             }
-            snapshots[conversation.id] = next
         }
+        persistSeen()
         persistSnapshots()
     }
 
@@ -102,6 +116,8 @@ final class UnreadStore: ObservableObject {
         lastRead.removeValue(forKey: conversationId)
         activity.removeValue(forKey: conversationId)
         snapshots.removeValue(forKey: conversationId)
+        seen.removeValue(forKey: conversationId)
+        persistSeen()
         persistMarks()
         persistSnapshots()
     }
@@ -161,6 +177,28 @@ final class UnreadStore: ObservableObject {
             }
             return seconds.map(Date.init(timeIntervalSince1970:))
         }
+    }
+
+    private static func fingerprint(_ text: String) -> String {
+        let normalized = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        var hash: UInt64 = 5381
+        for byte in normalized.utf8 {
+            hash = ((hash << 5) &+ hash) &+ UInt64(byte)
+        }
+        return String(hash)
+    }
+
+    private static func loadSeen() -> [String: String] {
+        guard let data = UserDefaults.standard.data(forKey: seenKey),
+              let decoded = try? JSONDecoder().decode([String: String].self, from: data) else {
+            return [:]
+        }
+        return decoded
+    }
+
+    private func persistSeen() {
+        guard let data = try? JSONEncoder().encode(seen) else { return }
+        UserDefaults.standard.set(data, forKey: Self.seenKey)
     }
 
     private static func loadSnapshots() -> [String: Snapshot] {

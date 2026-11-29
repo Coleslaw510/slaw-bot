@@ -57,21 +57,21 @@ import UIKit
         }
         .task { @MainActor in
             app.openChatId = chat.conversation.id
-            app.unread.markRead(chat.conversation)
+            markCurrentRead()
             chat.start(app: app)
         }
         .onChange(of: chat.timeline.last?.id) { _, _ in
-            app.unread.markRead(chat.conversation)
+            markCurrentRead()
         }
         .onChange(of: chat.conversation.updatedDate) { _, _ in
-            app.unread.markRead(chat.conversation)
+            markCurrentRead()
         }
         .onChange(of: chat.isWorking) { _, _ in
-            app.unread.markRead(chat.conversation)
+            markCurrentRead()
         }
         .onDisappear {
             DraftStore.save(draft, for: chat.conversation.id)
-            app.unread.markRead(chat.conversation)
+            markCurrentRead()
             if app.openChatId == chat.conversation.id { app.openChatId = nil }
             chat.stop()
         }
@@ -194,6 +194,13 @@ import UIKit
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
         }
+    }
+
+    private func markCurrentRead() {
+        app.unread.markRead(
+            chat.conversation,
+            preview: app.previews.preview(for: chat.conversation.id)
+        )
     }
 
     private func rename() {

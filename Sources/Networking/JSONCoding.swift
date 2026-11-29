@@ -31,7 +31,38 @@ enum JSONCoding {
     }
 
     static func isoDate(_ raw: Any?) -> Date? {
-        guard let string = raw as? String else { return nil }
+        if let number = raw as? NSNumber {
+            return Date(timeIntervalSince1970: number.doubleValue > 10_000_000_000
+                ? number.doubleValue / 1000
+                : number.doubleValue)
+        }
+        guard var string = raw as? String else { return nil }
+        string = string.replacingOccurrences(of: " ", with: "T")
+        if let date = parsedISO(string) { return date }
+        if !string.hasSuffix("Z"), string.range(of: #"[-+]\d{2}:?\d{2}$"#, options: .regularExpression) == nil {
+            if let date = parsedISO(string + "Z") { return date }
+        }
+        return nil
+    }
+
+    /// Event ids are ULIDs. Their first 10 characters are the creation time,
+    /// which stays ordered when the timestamp string does not parse.
+    static func ulidDate(_ id: String) -> Date? {
+        let alphabet = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
+        guard id.count >= 10 else { return nil }
+        var millis: UInt64 = 0
+        for character in id.prefix(10).uppercased() {
+            guard let index = alphabet.firstIndex(of: character) else { return nil }
+            millis = millis * 32 + UInt64(index)
+        }
+        return Date(timeIntervalSince1970: Double(millis) / 1000)
+    }
+
+    static func eventDate(_ raw: Any?, id: String) -> Date {
+        isoDate(raw) ?? ulidDate(id) ?? Date()
+    }
+
+    private static func parsedISO(_ string: String) -> Date? {
         if let date = ISO8601DateFormatter.ohFractional.date(from: string)
             ?? ISO8601DateFormatter.ohPlain.date(from: string) {
             return date
@@ -46,6 +77,7 @@ enum JSONCoding {
         let millis = String(digits.prefix(3)).padding(toLength: 3, withPad: "0", startingAt: 0)
         let normalized = String(string[..<string.index(after: dot)]) + millis + String(string[end...])
         return ISO8601DateFormatter.ohFractional.date(from: normalized)
+            ?? ISO8601DateFormatter.ohPlain.date(from: String(string[..<dot]) + String(string[end...]))
     }
 }
 

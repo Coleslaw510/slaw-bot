@@ -7,6 +7,23 @@ enum PlainStatus {
     /// A missed completion event must not leave a timer running.
     static let quietSeconds: TimeInterval = 20
 
+    static func isCanned(_ line: String) -> Bool {
+        canned.contains(line)
+    }
+
+    private static let canned: Set<String> = [
+        "Working on it",
+        "Working on your message",
+        "Looking at the site",
+        "Running a check",
+        "Editing the project",
+        "Updating the plan",
+        "Thinking it through",
+        "Chipping away",
+        "Still on it",
+        "Working through this"
+    ]
+
     static func sentence(from raw: String?) -> String? {
         guard let raw else { return nil }
         let line = raw

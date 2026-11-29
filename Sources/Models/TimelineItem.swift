@@ -20,6 +20,7 @@ struct MessageItem: Identifiable, Equatable {
     let text: String
     let timestamp: Date?
     let isPending: Bool
+    var sequence: Int = 0
     var thumbnails: [Data] = []
 
     var isUser: Bool { role == "user" }

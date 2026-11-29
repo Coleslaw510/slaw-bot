@@ -13,7 +13,8 @@ extension ChatStore {
             role: "user",
             text: display,
             timestamp: Date(),
-            isPending: true
+            isPending: true,
+            sequence: takeSequence()
         )
         pending.append(placeholder)
         conversation.executionStatus = "running"

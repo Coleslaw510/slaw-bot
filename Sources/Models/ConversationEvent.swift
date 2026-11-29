@@ -21,6 +21,9 @@ struct RawEvent {
     let thought: String?
     let steps: [PlanStep]
     let isHeartbeat: Bool
+    /// Arrival order. History is numbered in true time order; a message the
+    /// user just sent gets a number before any event that shows up afterwards.
+    var sequence: Int = 0
 
     init?(json: [String: Any]) {
         let kind = json["kind"] as? String ?? ""
@@ -86,8 +89,10 @@ struct RawEvent {
 
         if kind.isEmpty && text == nil && errorText == nil { return nil }
 
-        self.id = json["id"] as? String ?? UUID().uuidString
-        self.timestamp = JSONCoding.isoDate(json["timestamp"]) ?? Date()
+        let identifier = json["id"] as? String ?? UUID().uuidString
+        let stamp = JSONCoding.eventDate(json["timestamp"], id: identifier)
+        self.id = identifier
+        self.timestamp = stamp
         self.kind = kind
         self.source = source
         self.role = role
