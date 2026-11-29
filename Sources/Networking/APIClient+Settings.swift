@@ -52,6 +52,48 @@ extension APIClient {
         )
     }
 
+    /// Creates or replaces a saved profile. The OpenHands server keeps the
+    /// stored key when `apiKey` is blank, so editing a model does not wipe it.
+    func saveProfile(
+        name: String,
+        model: String,
+        apiKey: String,
+        baseURL: String
+    ) async throws -> String {
+        var llm: [String: Any] = ["model": model.trimmed]
+        if !apiKey.trimmed.isEmpty {
+            llm["api_key"] = apiKey.trimmed
+        }
+        llm["base_url"] = baseURL.trimmed.isEmpty ? NSNull() : baseURL.trimmed
+        let data = try await perform(
+            "POST",
+            "api/v1/settings/profiles/\(Self.pathSegment(name))",
+            json: ["include_secrets": true, "llm": llm],
+            timeout: 45
+        )
+        let response = try JSONCoding.makeDecoder().decode(ProfileMutation.self, from: data)
+        return response.message
+    }
+
+    func deleteProfile(name: String) async throws {
+        _ = try await perform(
+            "DELETE",
+            "api/v1/settings/profiles/\(Self.pathSegment(name))",
+            timeout: 45
+        )
+    }
+
+    /// Points one running conversation at a saved profile. The choice is kept
+    /// on the server, so the conversation keeps that model for later turns.
+    func switchProfile(conversationId: String, profile: String) async throws {
+        _ = try await perform(
+            "POST",
+            "api/v1/app-conversations/\(conversationId)/switch_profile",
+            json: ["profile_name": profile],
+            timeout: 60
+        )
+    }
+
     func secrets() async throws -> [SecretItem] {
         let page: SecretPage = try await get(
             "api/v1/secrets/search",

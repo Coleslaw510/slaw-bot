@@ -114,3 +114,8 @@ struct SuccessResponse: Decodable {
     let success: Bool?
     let message: String?
 }
+
+struct ProfileMutation: Decodable {
+    let name: String
+    let message: String
+}

@@ -21,7 +21,7 @@ struct AboutCard: View {
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Theme.accent)
                         Text("OpenHands documentation")
-                            .font(.system(size: 13, weight: .medium, design: .rounded))
+                            .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(Theme.textPrimary)
                         Spacer()
                         Image(systemName: "arrow.up.right")

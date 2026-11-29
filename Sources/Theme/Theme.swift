@@ -1,56 +1,54 @@
 import SwiftUI
 import UIKit
 
+/// Monochrome, glass-first palette. One ink accent, quiet grays, and colour
+/// reserved for status only.
 enum Theme {
-    static let backgroundTop = Color(light: 0xF5F7FC, dark: 0x0A0E13)
-    static let backgroundBottom = Color(light: 0xE9EEF7, dark: 0x111923)
+    static let backgroundTop = Color(light: 0xF6F6F8, dark: 0x000000)
+    static let backgroundBottom = Color(light: 0xECECF0, dark: 0x0A0A0C)
 
-    static let surface = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.04, darkAlpha: 0.045)
-    static let surfaceRaised = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.075)
-    static let stroke = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.08)
-    static let strokeStrong = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.16, darkAlpha: 0.14)
+    static let surface = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.55, darkAlpha: 0.05)
+    static let surfaceRaised = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.75, darkAlpha: 0.08)
+    static let stroke = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.12)
+    static let strokeStrong = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.16, darkAlpha: 0.22)
 
-    static let fieldFill = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.06)
-    static let chipFill = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.055)
-    static let iconFill = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.07)
-    static let trackFill = Color(light: 0x0B1220, dark: 0xFFFFFF, lightAlpha: 0.035, darkAlpha: 0.035)
+    static let fieldFill = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.04, darkAlpha: 0.06)
+    static let chipFill = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.07)
+    static let iconFill = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.08)
+    static let trackFill = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.035, darkAlpha: 0.05)
 
-    static let textPrimary = Color(light: 0x11161F, dark: 0xF7F9FC)
-    static let textSecondary = Color(light: 0x58606E, dark: 0x94A1B2)
-    static let textTertiary = Color(light: 0x8A93A3, dark: 0x66717F)
+    static let textPrimary = Color(light: 0x0A0A0C, dark: 0xF7F7FA)
+    static let textSecondary = Color(light: 0x5C5C64, dark: 0x9B9BA4)
+    static let textTertiary = Color(light: 0x8C8C94, dark: 0x65656D)
 
-    static let accent = Color(light: 0x5A6CE8, dark: 0x8B9DFF)
-    static let accentWarm = Color(light: 0x8B5CF6, dark: 0xB79CFF)
-    static let green = Color(light: 0x16A34A, dark: 0x4ADE80)
-    static let amber = Color(light: 0xB45309, dark: 0xFBBF24)
-    static let red = Color(light: 0xE11D48, dark: 0xFB7185)
-    static let blue = Color(light: 0x2563EB, dark: 0x60A5FA)
-    static let teal = Color(light: 0x0D9488, dark: 0x5EEAD4)
+    /// The only accent: ink. White on dark glass, black on light glass.
+    static let accent = Color(light: 0x0A0A0C, dark: 0xFFFFFF)
+    static let accentWarm = Color(light: 0x46464E, dark: 0xD5D5DC)
 
-    static let userGradient = LinearGradient(
-        colors: [Color(hex: 0x6675F5), Color(hex: 0x9A6BFF)],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
+    static let green = Color(light: 0x1C9C53, dark: 0x37D27C)
+    static let amber = Color(light: 0xA96A00, dark: 0xF5B54A)
+    static let red = Color(light: 0xD32F43, dark: 0xFF6B7A)
+    static let blue = Color(light: 0x0A6CFF, dark: 0x6BA8FF)
+    static let teal = Color(light: 0x0F8F86, dark: 0x5FDFD4)
 
     static var background: some View {
         ZStack {
             LinearGradient(
                 colors: [backgroundTop, backgroundBottom],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+                startPoint: .top,
+                endPoint: .bottom
             )
             RadialGradient(
-                colors: [accent.opacity(0.16), .clear],
+                colors: [Color.white.opacity(0.06), .clear],
                 center: .topTrailing,
-                startRadius: 10,
-                endRadius: 420
+                startRadius: 20,
+                endRadius: 520
             )
             RadialGradient(
-                colors: [teal.opacity(0.07), .clear],
+                colors: [Color.white.opacity(0.03), .clear],
                 center: .bottomLeading,
-                startRadius: 10,
-                endRadius: 380
+                startRadius: 20,
+                endRadius: 480
             )
         }
         .ignoresSafeArea()
@@ -100,26 +98,84 @@ extension UIColor {
     }
 }
 
-struct CardBackground: ViewModifier {
+/// Frosted glass with a specular edge, close to Apple's Liquid Glass surfaces.
+struct GlassBackground: ViewModifier {
     var radius: CGFloat = 24
     var raised: Bool = false
 
     func body(content: Content) -> some View {
         content
-            .background(
+            .background {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(.ultraThinMaterial)
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .fill(raised ? Theme.surfaceRaised : Theme.surface)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .stroke(Theme.stroke, lineWidth: 1)
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [.white.opacity(0.34), .white.opacity(0.04)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
                     )
-            )
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(Theme.stroke, lineWidth: 0.5)
+            }
+            .shadow(color: .black.opacity(0.14), radius: 22, x: 0, y: 12)
     }
 }
 
 extension View {
     func card(radius: CGFloat = 24, raised: Bool = false) -> some View {
-        modifier(CardBackground(radius: radius, raised: raised))
+        modifier(GlassBackground(radius: radius, raised: raised))
+    }
+
+    func glassCapsule() -> some View {
+        background {
+            Capsule()
+                .fill(.ultraThinMaterial)
+            Capsule()
+                .fill(Theme.chipFill)
+            Capsule()
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(0.30), .white.opacity(0.03)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+        }
+    }
+
+    func glassField(radius: CGFloat = 18) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(.ultraThinMaterial)
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(Theme.fieldFill)
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(Theme.stroke, lineWidth: 0.5)
+        }
+    }
+
+    func glassRounded(_ radius: CGFloat) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(.ultraThinMaterial)
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(Theme.chipFill)
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(0.28), .white.opacity(0.03)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+        }
     }
 
     func screenPadding() -> some View {
@@ -130,8 +186,8 @@ extension View {
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .opacity(configuration.isPressed ? 0.82 : 1)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.75 : 1)
             .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
     }
 }

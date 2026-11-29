@@ -16,6 +16,9 @@ struct SettingsView: View {
     @State private var status: String?
     @State private var statusIsSuccess = false
     @State private var showModelPicker = false
+    @State private var showNewProfile = false
+    @State private var editProfileTarget: LLMProfile?
+    @State private var deleteProfileName: String?
 
     var body: some View {
         NavigationStack {
@@ -23,15 +26,9 @@ struct SettingsView: View {
                 Theme.background
                 ScrollView {
                     VStack(spacing: 14) {
-                        ServerHeaderCard(
-                            reachable: store.isReachable,
-                            host: host,
-                            serverURL: store.serverURL
-                        )
+                        ServerHeaderCard(reachable: store.isReachable, host: host, serverURL: store.serverURL)
 
-                        if let status {
-                            SettingsStatusLine(message: status, success: statusIsSuccess)
-                        }
+                        if let status { SettingsStatusLine(message: status, success: statusIsSuccess) }
 
                         AppearanceCard(mode: $store.appearance)
 
@@ -50,34 +47,21 @@ struct SettingsView: View {
                         )
 
                         ModelSettingsCard(
-                            model: $modelDraft,
-                            apiKey: $apiKeyDraft,
-                            baseURL: $baseURLDraft,
-                            keyIsSet: keyIsSet,
-                            isSaving: isSavingModel,
-                            onPick: { showModelPicker = true },
-                            onSave: saveModel
+                            model: $modelDraft, apiKey: $apiKeyDraft, baseURL: $baseURLDraft,
+                            keyIsSet: keyIsSet, isSaving: isSavingModel,
+                            onPick: { showModelPicker = true }, onSave: saveModel
                         )
 
                         ProfilesCard(
                             profiles: store.profiles,
                             activeProfile: store.activeProfile,
-                            onActivate: activate
+                            onActivate: activate,
+                            onAdd: { showNewProfile = true },
+                            onEdit: { editProfileTarget = $0 },
+                            onDelete: { deleteProfileName = $0 }
                         )
 
-                        SectionCard(title: "Secrets") {
-                            NavigationLink {
-                                SecretsView()
-                            } label: {
-                                SettingsLinkRow(
-                                    icon: "key.fill",
-                                    title: "Custom secrets",
-                                    subtitle: "API keys for the agent",
-                                    value: "\(store.secrets.count)"
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
+                        SecretsLinkCard(count: store.secrets.count)
 
                         AboutCard(serverHost: host)
                     }
@@ -106,19 +90,45 @@ struct SettingsView: View {
                 }
                     .environmentObject(store)
             }
+            .sheet(isPresented: $showNewProfile) {
+                NewProfileView { message in
+                    statusIsSuccess = true
+                    status = message
+                    syncModel(force: true)
+                }
+                .environmentObject(store)
+            }
+            .sheet(item: $editProfileTarget) { profile in
+                NewProfileView(editing: profile) { message in
+                    statusIsSuccess = true
+                    status = message
+                    syncModel(force: true)
+                }
+                .environmentObject(store)
+            }
+            .alert("Delete this profile?", isPresented: deleteProfilePresented) {
+                Button("Delete", role: .destructive) {
+                    if let name = deleteProfileName { deleteProfile(name) }
+                    deleteProfileName = nil
+                }
+                Button("Cancel", role: .cancel) { deleteProfileName = nil }
+            } message: {
+                Text("Open conversations keep their model, but new chats cannot pick it again.")
+            }
         }
     }
 
+    private var deleteProfilePresented: Binding<Bool> {
+        Binding(get: { deleteProfileName != nil }, set: { if !$0 { deleteProfileName = nil } })
+    }
+
     private var keyIsSet: Bool {
-        if store.settings?.llmApiKeySet == true { return true }
-        return store.profiles.first(where: { $0.name == store.activeProfile })?.apiKeySet == true
+        store.settings?.llmApiKeySet == true || store.profile(named: store.activeProfile)?.apiKeySet == true
     }
 
     private var host: String {
         guard let url = store.baseURL else { return store.serverURL }
-        if let port = url.port {
-            return "\(url.host ?? ""):\(port)"
-        }
+        if let port = url.port { return "\(url.host ?? ""):\(port)" }
         return url.host ?? store.serverURL
     }
 
@@ -144,9 +154,7 @@ struct SettingsView: View {
                 runtimeOverride: runtimeDraft
             )
             statusIsSuccess = store.isReachable
-            status = store.isReachable
-                ? "Connected to \(host)."
-                : (store.lastError ?? "Could not reach the server.")
+            status = store.isReachable ? "Connected to \(host)." : (store.lastError ?? "Could not reach the server.")
             isSavingConnection = false
             syncModel(force: true)
         }
@@ -205,14 +213,27 @@ struct SettingsView: View {
         }
     }
 
+    private func deleteProfile(_ name: String) {
+        status = nil
+        Task {
+            do {
+                try await store.deleteProfile(named: name)
+                statusIsSuccess = true
+                status = "Deleted \(name)."
+            } catch {
+                statusIsSuccess = false
+                status = error.localizedDescription
+            }
+        }
+    }
+
     private func syncModel(force: Bool) {
         guard force || modelDraft.isEmpty else { return }
         modelDraft = store.settings?.activeModel
-            ?? store.profiles.first(where: { $0.name == store.activeProfile })?.model
+            ?? store.profile(named: store.activeProfile)?.model
             ?? ""
         if force || baseURLDraft.isEmpty {
-            let profileBase = store.profiles
-                .first(where: { $0.name == store.activeProfile })?.baseUrl
+            let profileBase = store.profile(named: store.activeProfile)?.baseUrl
             baseURLDraft = store.settings?.activeBaseURL ?? profileBase ?? ""
         }
     }

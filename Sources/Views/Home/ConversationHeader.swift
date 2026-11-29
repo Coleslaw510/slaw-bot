@@ -14,42 +14,46 @@ struct ConversationHeader: View {
     private var unreadCount: Int { unread.unreadCount(in: conversations, previews: previews.entries) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            DeepSeekChip(title: balanceTitle, isLoading: isBalanceLoading, action: onBalance)
-
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("SLAW BOT")
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .tracking(2.4)
-                        .foregroundStyle(Theme.accent)
-                    HStack(spacing: 8) {
-                        Text("Conversations")
-                            .font(.system(size: 34, weight: .bold, design: .rounded))
-                            .foregroundStyle(Theme.textPrimary)
-                        if unreadCount > 0 {
-                            Text("\(unreadCount) new")
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color.white)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(Capsule().fill(Theme.blue))
-                        }
-                    }
-                    HStack(spacing: 7) {
-                        StatusDot(status: reachable ? .running : .error, size: 7, pulse: true)
-                        Text(reachable ? "Connected" : "Offline")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundStyle(reachable ? Theme.green : Theme.red)
-                        Text("·").foregroundStyle(Theme.textTertiary)
-                        Text(host)
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundStyle(Theme.textSecondary)
-                            .lineLimit(1)
-                    }
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .center) {
+                HStack(spacing: 9) {
+                    GlassAvatar(seed: "slawbot-mark", symbol: "sparkles", size: 34)
+                    Text("SlawBot")
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(Theme.textPrimary)
                 }
                 Spacer()
-                IconButton(systemName: "gearshape.fill", action: onSettings)
+                DeepSeekChip(
+                    title: balanceTitle,
+                    isLoading: isBalanceLoading,
+                    action: onBalance
+                )
+                IconButton(systemName: "gearshape", action: onSettings)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Conversations")
+                    .font(.system(size: 32, weight: .bold))
+                    .foregroundStyle(Theme.textPrimary)
+                HStack(spacing: 7) {
+                    StatusDot(status: reachable ? .running : .error, size: 6, pulse: true)
+                    Text(reachable ? "Connected" : "Offline")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(reachable ? Theme.textSecondary : Theme.red)
+                    Text("·").foregroundStyle(Theme.textTertiary)
+                    Text(host)
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(Theme.textTertiary)
+                        .lineLimit(1)
+                    if unreadCount > 0 {
+                        Text("\(unreadCount) new")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(Theme.textPrimary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .glassCapsule()
+                    }
+                }
             }
         }
     }

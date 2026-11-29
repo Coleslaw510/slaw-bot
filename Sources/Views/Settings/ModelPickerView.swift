@@ -66,16 +66,9 @@ struct ModelPickerView: View {
                 }
             }
         }
-        .padding(.horizontal, 13)
+        .padding(.horizontal, 14)
         .padding(.vertical, 11)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Theme.fieldFill)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(Theme.stroke, lineWidth: 1)
-                )
-        )
+        .glassField(radius: 16)
         .padding(.horizontal, 16)
         .onChange(of: query) { _, value in
             searchTask?.cancel()
@@ -104,20 +97,13 @@ struct ModelPickerView: View {
                     selection = value
                     dismiss()
                 }
-                .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                .font(.system(size: 11.5, weight: .bold))
                 .foregroundStyle(Theme.accent)
             }
         }
-        .padding(.horizontal, 13)
+        .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(Theme.accent.opacity(0.06))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .stroke(Theme.accent.opacity(0.14), lineWidth: 1)
-                )
-        )
+        .glassField(radius: 14)
         .padding(.horizontal, 16)
     }
 
@@ -146,13 +132,14 @@ struct ModelPickerView: View {
                                         .foregroundStyle(Theme.textPrimary)
                                         .lineLimit(1)
                                     Text(model.provider ?? "unknown provider")
-                                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                                        .font(.system(size: 10.5, weight: .semibold))
                                         .foregroundStyle(Theme.textTertiary)
                                 }
                                 Spacer()
                                 if model.id == selection {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(Theme.accent)
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(Theme.textPrimary)
                                 }
                             }
                             .padding(.horizontal, 16)

@@ -11,7 +11,7 @@ struct StatusDot: View {
         ZStack {
             if pulse && status == .running {
                 Circle()
-                    .fill(Theme.green.opacity(0.24))
+                    .fill(Theme.green.opacity(0.22))
                     .frame(width: size * 2.6, height: size * 2.6)
                     .scaleEffect(expanded ? 1 : 0.35)
                     .opacity(expanded ? 0 : 1)
@@ -19,7 +19,6 @@ struct StatusDot: View {
             Circle()
                 .fill(Theme.statusColor(status))
                 .frame(width: size, height: size)
-                .overlay(Circle().stroke(Theme.strokeStrong, lineWidth: 0.5))
         }
         .onAppear {
             guard pulse, status == .running else { return }
@@ -36,16 +35,14 @@ struct StatusPill: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            StatusDot(status: status, size: compact ? 6 : 7, pulse: true)
+            StatusDot(status: status, size: compact ? 5 : 6)
             Text(status.label)
-                .font(.system(size: compact ? 11 : 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(Theme.statusColor(status))
+                .font(.system(size: compact ? 10.5 : 11.5, weight: .medium))
+                .foregroundStyle(Theme.textSecondary)
         }
-        .padding(.horizontal, compact ? 8 : 10)
+        .padding(.horizontal, compact ? 9 : 11)
         .padding(.vertical, compact ? 4 : 6)
-        .background(
-            Capsule().fill(Theme.statusColor(status).opacity(0.12))
-        )
+        .glassCapsule()
     }
 }
 
@@ -56,16 +53,16 @@ struct TagChip: View {
     var body: some View {
         HStack(spacing: 5) {
             if let icon {
-                Image(systemName: icon).font(.system(size: 10, weight: .semibold))
+                Image(systemName: icon).font(.system(size: 10, weight: .regular))
             }
             Text(text)
-                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .font(.system(size: 11, weight: .medium))
                 .lineLimit(1)
         }
         .foregroundStyle(Theme.textSecondary)
-        .padding(.horizontal, 9)
+        .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(Capsule().fill(Theme.chipFill))
+        .glassCapsule()
     }
 }
 
@@ -76,32 +73,42 @@ struct IconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 16, weight: .regular))
                 .foregroundStyle(Theme.textPrimary)
                 .frame(width: 42, height: 42)
-                .background(Circle().fill(Theme.iconFill))
-                .overlay(Circle().stroke(Theme.stroke, lineWidth: 1))
+                .background {
+                    Circle().fill(.ultraThinMaterial)
+                    Circle().fill(Theme.iconFill)
+                    Circle().strokeBorder(
+                        LinearGradient(
+                            colors: [.white.opacity(0.32), .white.opacity(0.03)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
+                }
         }
         .buttonStyle(PressableStyle())
     }
 }
 
 struct EmptyStateView: View {
-    let seed: String
+    var seed: String = "slawbot"
     let title: String
     let message: String
     var actionTitle: String? = nil
     var action: (() -> Void)? = nil
 
     var body: some View {
-        VStack(spacing: 18) {
-            CartoonAvatar(seed: seed, size: 92)
-            VStack(spacing: 7) {
+        VStack(spacing: 16) {
+            GlassAvatar(seed: seed, symbol: "sparkles", size: 72)
+            VStack(spacing: 6) {
                 Text(title)
-                    .font(.system(size: 21, weight: .bold, design: .rounded))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                 Text(message)
-                    .font(.system(size: 14, weight: .regular))
+                    .font(.system(size: 13.5))
                     .foregroundStyle(Theme.textSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 280)
@@ -109,7 +116,7 @@ struct EmptyStateView: View {
             if let actionTitle, let action {
                 Button(action: action) {
                     Text(actionTitle)
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(Theme.backgroundTop)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 10)
@@ -138,8 +145,8 @@ struct SectionCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title.uppercased())
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .tracking(1.1)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .tracking(1.2)
                     .foregroundStyle(Theme.textTertiary)
                 if let subtitle {
                     Text(subtitle)
@@ -150,7 +157,7 @@ struct SectionCard<Content: View>: View {
             content()
         }
         .padding(16)
-        .card(radius: 20)
+        .card(radius: 26)
     }
 }
 
@@ -161,9 +168,9 @@ struct ErrorBanner: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "exclamationmark.circle.fill")
+            Image(systemName: "exclamationmark.circle")
                 .foregroundStyle(Theme.red)
-                .font(.system(size: 15))
+                .font(.system(size: 14, weight: .regular))
             Text(message)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.textSecondary)
@@ -171,17 +178,17 @@ struct ErrorBanner: View {
             Spacer(minLength: 4)
             if let retryTitle, let retry {
                 Button(retryTitle, action: retry)
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.accent)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
             }
         }
         .padding(12)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Theme.red.opacity(0.08))
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Theme.red.opacity(0.07))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(Theme.red.opacity(0.2), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(Theme.red.opacity(0.16), lineWidth: 1)
                 )
         )
     }
@@ -194,11 +201,11 @@ struct DotField: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "lock.fill")
-                .font(.system(size: 11))
+            Image(systemName: "lock")
+                .font(.system(size: 11, weight: .regular))
                 .foregroundStyle(Theme.textTertiary)
             Text(text.isEmpty ? placeholder : text)
-                .font(.system(size: 15, design: .monospaced))
+                .font(.system(size: 14, design: .monospaced))
                 .foregroundStyle(text.isEmpty ? Theme.textTertiary : Theme.textPrimary)
                 .lineLimit(1)
         }

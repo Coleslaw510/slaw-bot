@@ -30,13 +30,12 @@ struct Composer: View {
         .padding(.horizontal, 14)
         .padding(.top, 10)
         .padding(.bottom, 8)
-        .background(
-            LinearGradient(
-                colors: [Theme.backgroundBottom.opacity(0.6), Theme.backgroundBottom],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        )
+        .background(.ultraThinMaterial)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(Theme.stroke)
+                .frame(height: 0.5)
+        }
         .confirmationDialog("Attach", isPresented: $showSources, titleVisibility: .visible) {
             Button("Photo library") { showPhotos = true }
             Button("File") { showFiles = true }
@@ -75,9 +74,9 @@ struct Composer: View {
                     .frame(width: 28, height: 28)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             } else {
-                Image(systemName: "doc.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
+                Image(systemName: "doc")
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(Theme.textSecondary)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(attachment.name)
@@ -106,10 +105,11 @@ struct Composer: View {
     private var attachButton: some View {
         Button { showSources = true } label: {
             Image(systemName: "plus")
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(isEnabled ? Theme.accent : Theme.textTertiary)
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(isEnabled ? Theme.textPrimary : Theme.textTertiary)
                 .frame(width: 42, height: 42)
-                .background(Circle().fill(Theme.iconFill))
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 0.5))
         }
         .buttonStyle(PressableStyle())
         .disabled(!isEnabled || isSending)
@@ -123,13 +123,10 @@ struct Composer: View {
             .lineLimit(1...6)
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
-            .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Theme.fieldFill)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(Theme.stroke, lineWidth: 1)
-                    )
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(Theme.stroke, lineWidth: 0.5)
             )
             .focused($focused)
             .disabled(!isEnabled)
@@ -143,7 +140,7 @@ struct Composer: View {
                     ProgressView().tint(Theme.backgroundTop).scaleEffect(0.8)
                 } else {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(canSend ? Theme.backgroundTop : Theme.textTertiary)
                 }
             }

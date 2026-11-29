@@ -11,14 +11,12 @@ struct ChatBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 13, weight: .regular))
                 .foregroundStyle(tint)
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(tint.opacity(0.12)))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                 Text(message)
                     .font(.system(size: 11.5))
@@ -30,17 +28,17 @@ struct ChatBanner: View {
 
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
-                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    .font(.system(size: 11.5, weight: .bold))
                     .foregroundStyle(tint)
             }
         }
         .padding(12)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(tint.opacity(0.07))
+                .fill(.ultraThinMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(tint.opacity(0.18), lineWidth: 1)
+                        .stroke(tint.opacity(0.22), lineWidth: 0.5)
                 )
         )
     }
@@ -52,16 +50,16 @@ struct ChatHeader: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            AvatarImage(seed: conversation.id, size: 30)
+            AvatarImage(seed: conversation.id, initials: conversation.displayTitle, size: 30)
             VStack(alignment: .leading, spacing: 1) {
                 Text(conversation.displayTitle)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                 HStack(spacing: 4) {
                     StatusDot(status: conversation.status, size: 5, pulse: !activityLine.isEmpty)
                     Text(subtitle)
-                        .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                        .font(.system(size: 9.5, weight: .regular))
                         .foregroundStyle(
                             activityLine.isEmpty
                                 ? Theme.statusColor(conversation.status)

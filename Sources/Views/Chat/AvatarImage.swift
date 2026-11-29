@@ -1,18 +1,29 @@
 import SwiftUI
 import UIKit
 
-/// Renders the vector avatar once and reuses the bitmap, so scrolling does not
-/// re-run gradients, blurs and shadows for every message.
+/// Renders the glass avatar once and reuses the bitmap, so scrolling does not
+/// re-run material, gradient and shadow work for every message.
 struct AvatarImage: View {
     let seed: String
-    var size: CGFloat = 54
+    var initials: String? = nil
+    var symbol: String? = nil
+    var size: CGFloat = 44
 
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.colorScheme) private var colorScheme
 
     private var padding: CGFloat { max(2, size * 0.18) }
 
     var body: some View {
-        if let image = AvatarRenderer.image(seed: seed, size: size, pad: padding, scale: displayScale) {
+        if let image = AvatarRenderer.image(
+            seed: seed,
+            initials: initials,
+            symbol: symbol,
+            size: size,
+            pad: padding,
+            scale: displayScale,
+            scheme: colorScheme
+        ) {
             Image(uiImage: image)
                 .resizable()
                 .interpolation(.high)
@@ -20,7 +31,7 @@ struct AvatarImage: View {
                 .padding(-padding)
                 .accessibilityHidden(true)
         } else {
-            CartoonAvatar(seed: seed, size: size)
+            GlassAvatar(seed: seed, initials: initials, symbol: symbol, size: size)
         }
     }
 }
@@ -29,13 +40,23 @@ struct AvatarImage: View {
 enum AvatarRenderer {
     private static let cache = NSCache<NSString, UIImage>()
 
-    static func image(seed: String, size: CGFloat, pad: CGFloat, scale: CGFloat) -> UIImage? {
-        let key = "\(seed)|\(Int(size))|\(Int(scale * 100))" as NSString
+    static func image(
+        seed: String,
+        initials: String?,
+        symbol: String?,
+        size: CGFloat,
+        pad: CGFloat,
+        scale: CGFloat,
+        scheme: ColorScheme
+    ) -> UIImage? {
+        let dark = scheme == .dark
+        let key = "\(seed)|\(initials ?? "")|\(symbol ?? "")|\(Int(size))|\(Int(scale * 100))|\(dark)" as NSString
         if let cached = cache.object(forKey: key) { return cached }
 
         let canvas = size + pad * 2
         let renderer = ImageRenderer(
-            content: CartoonAvatar(seed: seed, size: size)
+            content: GlassAvatar(seed: seed, initials: initials, symbol: symbol, size: size)
+                .environment(\.colorScheme, scheme)
                 .frame(width: canvas, height: canvas)
         )
         renderer.scale = scale

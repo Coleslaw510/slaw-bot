@@ -48,7 +48,7 @@ struct ConversationFeed: View {
             VStack(spacing: 14) {
                 ProgressView().tint(Theme.accent)
                 Text("Connecting to your server")
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.textSecondary)
             }
             .frame(maxWidth: .infinity)
@@ -58,7 +58,7 @@ struct ConversationFeed: View {
                 seed: "hands-empty-state",
                 title: query.isEmpty ? "No conversations yet" : "Nothing matches",
                 message: query.isEmpty
-                    ? "Start a conversation and a little friend will appear here."
+                    ? "Start a conversation and it will show up here."
                     : "Try a different name or model.",
                 actionTitle: query.isEmpty ? "New conversation" : "Clear search"
             ) {
@@ -104,17 +104,22 @@ struct ConversationFeed: View {
     }
 
     private var filterBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             ForEach(ConversationFilter.allCases) { item in
                 Button {
-                    filter = item
+                    withAnimation(.easeOut(duration: 0.16)) { filter = item }
                 } label: {
                     Text(item.rawValue)
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(filter == item ? Theme.backgroundTop : Theme.textSecondary)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 13)
                         .padding(.vertical, 7)
-                        .background(Capsule().fill(filter == item ? Theme.accent : Theme.fieldFill))
+                        .background {
+                            if filter == item {
+                                Capsule().fill(Theme.accent)
+                            }
+                        }
+                        .glassCapsule()
                 }
                 .buttonStyle(.plain)
             }
@@ -130,7 +135,7 @@ struct ConversationFeed: View {
                 seed: "hands-filter",
                 title: filter == .unread ? "No new messages" : "Nothing in progress",
                 message: filter == .unread
-                    ? "A blue New badge shows up when a run finishes or changes while you are away."
+                    ? "A New badge appears when a run finishes or changes while you are away."
                     : "Running conversations will collect here."
             )
         } else {
@@ -153,11 +158,11 @@ struct ConversationFeed: View {
     private var olderButton: some View {
         Button(action: onLoadOlder) {
             Text("Load older conversations")
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
-                .background(Capsule().fill(Theme.fieldFill))
+                .glassCapsule()
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
@@ -172,11 +177,11 @@ struct ConversationFeed: View {
                 Text(showArchived ? "Hide archived" : "Show archived (\(archived.count))")
                 Image(systemName: showArchived ? "chevron.up" : "chevron.down")
             }
-            .font(.system(size: 12, weight: .semibold, design: .rounded))
+            .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(Theme.textSecondary)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .background(Capsule().fill(Theme.fieldFill))
+            .glassCapsule()
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
@@ -186,15 +191,15 @@ struct ConversationFeed: View {
     private func section(title: String, count: Int) -> some View {
         HStack(spacing: 8) {
             Text(title.uppercased())
-                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .font(.system(size: 11, weight: .bold))
                 .tracking(1.3)
                 .foregroundStyle(Theme.textTertiary)
             Text("\(count)")
-                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
-                .background(Capsule().fill(Theme.fieldFill))
+                .glassCapsule()
             Spacer()
         }
         .padding(.top, 4)

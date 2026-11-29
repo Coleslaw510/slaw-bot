@@ -36,7 +36,7 @@ struct NotifyCard: View {
                         copied = false
                     } label: {
                         Text("Generate")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Theme.accent)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 11)
@@ -60,7 +60,7 @@ struct NotifyCard: View {
                         copied = true
                     } label: {
                         Label(copied ? "Copied" : "Copy \(effectiveTopic)", systemImage: copied ? "checkmark" : "doc.on.doc")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(copied ? Theme.green : Theme.accent)
                             .lineLimit(1)
                     }
@@ -130,7 +130,7 @@ struct NotifyToggleRow: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 13.5, weight: .medium, design: .rounded))
+                        .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(Theme.textPrimary)
                     if let detail {
                         Text(detail)

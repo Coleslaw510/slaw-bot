@@ -14,7 +14,7 @@ struct AppearanceCard: View {
                             Image(systemName: option.symbol)
                                 .font(.system(size: 15, weight: .semibold))
                             Text(option.title)
-                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .font(.system(size: 12, weight: .semibold))
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)

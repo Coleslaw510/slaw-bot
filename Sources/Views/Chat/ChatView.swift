@@ -12,10 +12,13 @@ import UIKit
     @State private var renameText = ""
     @State private var isPinnedToBottom = true
     @State private var forceScroll = 0
+    @State private var showModelSheet = false
+    @State private var profileName: String?
 
     init(conversation: Conversation) {
         _chat = StateObject(wrappedValue: ChatStore(conversation: conversation))
         _draft = State(initialValue: DraftStore.load(for: conversation.id))
+        _profileName = State(initialValue: ConversationModelChoice.profile(for: conversation.id))
     }
 
     var body: some View {
@@ -33,6 +36,14 @@ import UIKit
                     conversation: chat.conversation,
                     activityLine: chat.activity.showsCard ? chat.activity.statusLine : ""
                 )
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showModelSheet = true
+                } label: {
+                    ModelChip(model: currentModel)
+                }
+                .buttonStyle(PressableStyle())
             }
             ToolbarItem(placement: .topBarTrailing) {
                 menu
@@ -91,6 +102,16 @@ import UIKit
             attachments = value
             DispatchQueue.main.async { chat.failedAttachments = [] }
         }
+        .sheet(isPresented: $showModelSheet) {
+            ConversationModelSheet(
+                conversation: chat.conversation,
+                selected: profileName
+            ) { updated in
+                profileName = ConversationModelChoice.profile(for: updated.id)
+                chat.updateConversation(updated)
+            }
+            .environmentObject(app)
+        }
         .sheet(isPresented: $showClose) {
             CloseConversationSheet(conversation: chat.conversation) {
                 try await app.close(chat.conversation)
@@ -134,6 +155,13 @@ import UIKit
         case .unknown: return "Sandbox unavailable"
         case .running: return "Send message to \(shortName)"
         }
+    }
+
+    /// The profile chosen for this conversation, else what the server reports.
+    private var currentModel: String {
+        app.profile(named: profileName)?.model
+            ?? chat.conversation.llmModel
+            ?? app.activeModel
     }
 
     /// Uses the conversation name so the box reads like a chat thread.

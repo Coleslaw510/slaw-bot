@@ -8,16 +8,16 @@ struct DeepSeekChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                Image(systemName: "creditcard.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
+                Image(systemName: "creditcard")
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundStyle(Theme.textSecondary)
                 if isLoading {
                     ProgressView()
                         .tint(Theme.textSecondary)
                         .scaleEffect(0.6)
                 } else {
                     Text(title)
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
                 }
@@ -27,11 +27,7 @@ struct DeepSeekChip: View {
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 7)
-            .background(
-                Capsule()
-                    .fill(Theme.chipFill)
-                    .overlay(Capsule().stroke(Theme.stroke, lineWidth: 1))
-            )
+            .glassCapsule()
         }
         .buttonStyle(PressableStyle())
     }
@@ -145,12 +141,12 @@ struct DeepSeekBalanceSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(info.currency.uppercased())
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .font(.system(size: 10.5, weight: .bold))
                     .tracking(0.9)
                     .foregroundStyle(Theme.textTertiary)
                 Spacer()
                 Text(info.displayTotal)
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(Theme.textPrimary)
             }
             HStack(spacing: 14) {
@@ -163,7 +159,7 @@ struct DeepSeekBalanceSheet: View {
     private func detail(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(label.uppercased())
-                .font(.system(size: 9, weight: .bold, design: .rounded))
+                .font(.system(size: 9, weight: .bold))
                 .tracking(0.6)
                 .foregroundStyle(Theme.textTertiary)
             Text(value)

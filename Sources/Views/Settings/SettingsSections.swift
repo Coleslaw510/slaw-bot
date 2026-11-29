@@ -8,7 +8,7 @@ struct ServerHeaderCard: View {
     var body: some View {
         HStack(spacing: 14) {
             ZStack(alignment: .bottomTrailing) {
-                CartoonAvatar(seed: "hands-server", size: 52)
+                GlassAvatar(seed: "server", symbol: "network", size: 52)
                 Circle()
                     .fill(reachable ? Theme.green : Theme.red)
                     .frame(width: 13, height: 13)
@@ -16,7 +16,7 @@ struct ServerHeaderCard: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(reachable ? "Server connected" : "Server offline")
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                 Text(host)
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
@@ -30,7 +30,7 @@ struct ServerHeaderCard: View {
             Spacer()
         }
         .padding(16)
-        .card(radius: 20)
+        .card(radius: 26)
     }
 }
 
@@ -114,7 +114,7 @@ struct ModelSettingsCard: View {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("ACTIVE MODEL")
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .font(.system(size: 10, weight: .semibold))
                             .tracking(0.9)
                             .foregroundStyle(Theme.textTertiary)
                         Text(model.isEmpty ? "Not set" : model)
@@ -124,14 +124,11 @@ struct ModelSettingsCard: View {
                     }
                     Spacer()
                     Button("Change", action: onPick)
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.accent)
                 }
                 .padding(12)
-                .background(
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .fill(Theme.trackFill)
-                )
+                .glassField(radius: 14)
 
                 SettingsField(
                     label: "LLM API KEY",
@@ -170,59 +167,22 @@ struct ModelSettingsCard: View {
     }
 }
 
-struct ProfilesCard: View {
-    let profiles: [LLMProfile]
-    let activeProfile: String?
-    let onActivate: (String) -> Void
+struct SecretsLinkCard: View {
+    let count: Int
 
     var body: some View {
-        SectionCard(title: "Profiles", subtitle: "Switch models without editing keys.") {
-            if profiles.isEmpty {
-                Text("No saved profiles yet.")
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Theme.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(profiles) { profile in
-                        Button {
-                            onActivate(profile.name)
-                        } label: {
-                            HStack(spacing: 10) {
-                                Image(systemName: profile.name == activeProfile ? "checkmark.circle.fill" : "circle")
-                                    .font(.system(size: 15))
-                                    .foregroundStyle(profile.name == activeProfile ? Theme.green : Theme.textTertiary)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(profile.name)
-                                        .font(.system(size: 13.5, weight: .semibold, design: .rounded))
-                                        .foregroundStyle(Theme.textPrimary)
-                                    Text(profile.model ?? "default model")
-                                        .font(.system(size: 10.5, design: .monospaced))
-                                        .foregroundStyle(Theme.textTertiary)
-                                        .lineLimit(1)
-                                }
-                                Spacer()
-                                if profile.name == activeProfile {
-                                    Text("ACTIVE")
-                                        .font(.system(size: 9, weight: .bold, design: .rounded))
-                                        .tracking(0.7)
-                                        .foregroundStyle(Theme.green)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 3)
-                                        .background(Capsule().fill(Theme.green.opacity(0.1)))
-                                }
-                            }
-                            .padding(.vertical, 8)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-
-                        if profile.id != profiles.last?.id {
-                            Divider().overlay(Theme.stroke)
-                        }
-                    }
-                }
+        SectionCard(title: "Secrets") {
+            NavigationLink {
+                SecretsView()
+            } label: {
+                SettingsLinkRow(
+                    icon: "key.fill",
+                    title: "Custom secrets",
+                    subtitle: "API keys for the agent",
+                    value: "\(count)"
+                )
             }
+            .buttonStyle(.plain)
         }
     }
 }

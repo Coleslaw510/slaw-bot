@@ -101,9 +101,9 @@ import UIKit
     private var searchField: some View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 14, weight: .regular))
                 .foregroundStyle(Theme.textTertiary)
-            TextField("Search conversations", text: $query)
+            TextField("Search", text: $query)
                 .font(.system(size: 15))
                 .foregroundStyle(Theme.textPrimary)
                 .textInputAutocapitalization(.never)
@@ -117,16 +117,9 @@ import UIKit
                 }
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 15)
         .padding(.vertical, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Theme.fieldFill)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(Theme.stroke, lineWidth: 1)
-                )
-        )
+        .glassCapsule()
     }
 
     private var feed: some View {
@@ -170,38 +163,18 @@ import UIKit
             Button {
                 showNew = true
             } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 14, weight: .bold))
-                    Text("New conversation")
-                        .font(.system(size: 15, weight: .semibold, design: .rounded))
-                }
-                .foregroundStyle(Theme.backgroundTop)
-                .padding(.horizontal, 22)
-                .padding(.vertical, 14)
-                .background(
-                    Capsule().fill(
-                        LinearGradient(
-                            colors: [Theme.accent, Theme.accentWarm],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                )
-                .shadow(color: Theme.accent.opacity(0.35), radius: 18, x: 0, y: 8)
+                Image(systemName: "plus")
+                    .font(.system(size: 19, weight: .regular))
+                    .foregroundStyle(Theme.backgroundTop)
+                    .frame(width: 56, height: 56)
+                    .background(Circle().fill(Theme.accent))
+                    .shadow(color: .black.opacity(0.28), radius: 18, x: 0, y: 8)
             }
             .buttonStyle(PressableStyle())
-            Spacer()
+            .accessibilityLabel("New conversation")
         }
-        .padding(.top, 12)
-        .padding(.bottom, 8)
-        .background(
-            LinearGradient(
-                colors: [Theme.backgroundBottom.opacity(0), Theme.backgroundBottom],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        )
+        .padding(.horizontal, 22)
+        .padding(.bottom, 10)
     }
 
     private var balanceTitle: String {

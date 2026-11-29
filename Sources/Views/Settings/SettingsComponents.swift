@@ -13,7 +13,7 @@ struct SettingsField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label)
-                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                .font(.system(size: 10.5, weight: .semibold))
                 .tracking(0.9)
                 .foregroundStyle(Theme.textTertiary)
 
@@ -28,18 +28,11 @@ struct SettingsField: View {
                         .autocorrectionDisabled()
                 }
             }
-            .font(.system(size: 14, design: .monospaced))
+            .font(.system(size: 13.5, design: .monospaced))
             .foregroundStyle(Theme.textPrimary)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 13)
             .padding(.vertical, 11)
-            .background(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(Theme.fieldFill)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .stroke(Theme.stroke, lineWidth: 1)
-                    )
-            )
+            .glassField(radius: 14)
 
             if let footer {
                 Text(footer)
@@ -64,26 +57,27 @@ struct SettingsActionButton: View {
             HStack(spacing: 7) {
                 if isLoading {
                     ProgressView()
-                        .tint(prominent ? Theme.backgroundTop : Theme.accent)
+                        .tint(prominent ? Theme.backgroundTop : Theme.textPrimary)
                         .scaleEffect(0.75)
                 } else if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 12, weight: .regular))
                 }
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(.system(size: 13, weight: .medium))
             }
             .foregroundStyle(foreground)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 11)
-            .background(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(background)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .stroke(stroke, lineWidth: 1)
-                    )
-            )
+            .background {
+                if prominent {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.accent)
+                } else if destructive {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Theme.red.opacity(0.1))
+                }
+            }
+            .glassRounded(14)
         }
         .buttonStyle(PressableStyle())
         .disabled(isLoading)
@@ -93,18 +87,6 @@ struct SettingsActionButton: View {
         if prominent { return Theme.backgroundTop }
         if destructive { return Theme.red }
         return Theme.textPrimary
-    }
-
-    private var background: Color {
-        if prominent { return Theme.accent }
-        if destructive { return Theme.red.opacity(0.1) }
-        return Theme.fieldFill
-    }
-
-    private var stroke: Color {
-        if prominent { return .clear }
-        if destructive { return Theme.red.opacity(0.22) }
-        return Theme.stroke
     }
 }
 
@@ -121,7 +103,7 @@ struct SettingsInfoRow: View {
             Spacer(minLength: 12)
             Text(value)
                 .font(.system(size: 12.5, weight: .medium, design: .monospaced))
-                .foregroundStyle(accent ? Theme.accent : Theme.textPrimary)
+                .foregroundStyle(accent ? Theme.textPrimary : Theme.textSecondary)
                 .multilineTextAlignment(.trailing)
         }
     }
@@ -136,13 +118,14 @@ struct SettingsLinkRow: View {
     var body: some View {
         HStack(spacing: 11) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.accent)
+                .font(.system(size: 13, weight: .regular))
+                .foregroundStyle(Theme.textPrimary)
                 .frame(width: 30, height: 30)
-                .background(Circle().fill(Theme.accent.opacity(0.1)))
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 0.5))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                    .font(.system(size: 13.5, weight: .medium))
                     .foregroundStyle(Theme.textPrimary)
                 Text(subtitle)
                     .font(.system(size: 11))
@@ -155,7 +138,7 @@ struct SettingsLinkRow: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .bold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(Theme.textTertiary)
         }
     }
@@ -167,8 +150,8 @@ struct SettingsStatusLine: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            Image(systemName: success ? "checkmark.circle.fill" : "info.circle.fill")
-                .font(.system(size: 11))
+            Image(systemName: success ? "checkmark.circle" : "info.circle")
+                .font(.system(size: 11, weight: .regular))
                 .foregroundStyle(success ? Theme.green : Theme.textSecondary)
             Text(message)
                 .font(.system(size: 11.5))

@@ -28,10 +28,10 @@ struct CloseConversationSheet: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            CartoonAvatar(seed: conversation.id, size: 72)
+            GlassAvatar(seed: conversation.id, initials: conversation.displayTitle, size: 72)
             VStack(spacing: 7) {
                 Text("Close conversation?")
-                    .font(.system(size: 21, weight: .bold, design: .rounded))
+                    .font(.system(size: 21, weight: .bold))
                     .foregroundStyle(Theme.textPrimary)
                 Text(explanation)
                     .font(.system(size: 14))
@@ -60,7 +60,7 @@ struct CloseConversationSheet: View {
                     HStack(spacing: 8) {
                         if isClosing { ProgressView().tint(Theme.backgroundTop) }
                         Text(buttonTitle)
-                            .font(.system(size: 15, weight: .semibold, design: .rounded))
+                            .font(.system(size: 15, weight: .semibold))
                     }
                     .foregroundStyle(Theme.backgroundTop)
                     .frame(maxWidth: .infinity)
@@ -71,7 +71,7 @@ struct CloseConversationSheet: View {
                 .disabled(isClosing)
 
                 Button("Keep it open") { dismiss() }
-                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Theme.textSecondary)
                     .disabled(isClosing)
             }

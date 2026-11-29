@@ -10,7 +10,7 @@ struct MessageBubble: View {
             if message.isUser {
                 Spacer(minLength: 44)
             } else {
-                AvatarImage(seed: avatarSeed, size: 26)
+                AvatarImage(seed: avatarSeed, symbol: "sparkles", size: 24)
             }
 
             VStack(alignment: message.isUser ? .trailing : .leading, spacing: 5) {
@@ -19,7 +19,7 @@ struct MessageBubble: View {
                 }
                 Text(MarkdownStore.shared.attributed(for: message.text))
                     .font(.system(size: 15.5))
-                    .foregroundStyle(message.isUser ? Color.white : Theme.textPrimary)
+                    .foregroundStyle(message.isUser ? Theme.backgroundTop : Theme.textPrimary)
                     .multilineTextAlignment(.leading)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 11)
@@ -31,7 +31,7 @@ struct MessageBubble: View {
                             .font(.system(size: 8, weight: .bold))
                     }
                     Text(message.timestamp?.chatTimestamp ?? "")
-                        .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                        .font(.system(size: 9.5, weight: .regular))
                 }
                 .foregroundStyle(Theme.textTertiary)
                 .padding(.horizontal, 3)
@@ -68,14 +68,18 @@ struct MessageBubble: View {
     private var bubbleBackground: some View {
         Group {
             if message.isUser {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Theme.userGradient)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(Theme.accent)
             } else {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Theme.chipFill)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(.ultraThinMaterial)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(Theme.stroke, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .fill(Theme.chipFill)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(Theme.stroke, lineWidth: 0.5)
                     )
             }
         }

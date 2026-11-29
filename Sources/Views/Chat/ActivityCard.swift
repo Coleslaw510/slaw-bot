@@ -10,10 +10,10 @@ struct ActivityCard: View {
         TimelineView(.periodic(from: .now, by: 4)) { context in
             HStack(spacing: 8) {
                 Circle()
-                    .fill(activity.phase == .waiting ? Theme.amber : Theme.accent)
+                    .fill(activity.phase == .waiting ? Theme.amber : Theme.textSecondary)
                     .frame(width: 7, height: 7)
                 Text(line(at: context.date))
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(2)
                 Spacer(minLength: 0)

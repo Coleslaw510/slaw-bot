@@ -83,6 +83,30 @@ is root-only at `/etc/slawbot/ntfy-watch.conf` and the log is
 `/var/log/slawbot-ntfy.log`. The deployed copy must match the repo copy — diff
 them after any edit.
 
+## LLM profiles
+
+- Profiles live on the app server, not the sandbox:
+  `GET/POST/DELETE /api/v1/settings/profiles[/{name}]`,
+  `POST /api/v1/settings/profiles/{name}/activate`, and
+  `POST /api/v1/app-conversations/{id}/switch_profile` with
+  `{"profile_name": "..."}`.
+- `switch_profile` only accepts a sandbox that is already `RUNNING`; it
+  answers `409` until then, so `AppStore.applyProfile` retries briefly.
+- Saving a profile without `api_key` keeps the stored key. An empty
+  `base_url` is sent as `null` and means the provider default.
+- `ConversationModelChoice` remembers the profile per conversation in
+  `UserDefaults`, so the chat header chip survives relaunches.
+- `NewConversationView` picks a profile before start and applies it after the
+  sandbox is up; `ConversationModelSheet` switches it later.
+
+## UI
+
+- Monochrome ink palette with glass surfaces (`Theme.accent` is ink, not
+  blue). Use `AvatarImage`/`GlassAvatar` (monogram), never cartoon art.
+- Buttons, cards and fields come from `CommonViews` (`SectionCard`,
+  `SettingsField`, `IconButton`, `EmptyStateView`). Reuse them instead of
+  adding bespoke styles.
+
 ## Conventions
 
 - Keep every `.swift` file under 250 lines.

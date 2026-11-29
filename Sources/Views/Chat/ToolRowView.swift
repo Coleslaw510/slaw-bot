@@ -9,15 +9,12 @@ struct ToolRowView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: iconName)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(item.failed ? Theme.red : Theme.accent)
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(item.failed ? Theme.red : Theme.textSecondary)
                     .frame(width: 22, height: 22)
-                    .background(Circle().fill(
-                        (item.failed ? Theme.red : Theme.accent).opacity(0.12)
-                    ))
 
                 Text(item.title.isEmpty ? displayName : item.title)
-                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
 
@@ -67,20 +64,17 @@ struct ToolRowView: View {
                     withAnimation(.easeInOut(duration: 0.18)) { expanded.toggle() }
                 } label: {
                     Text(expanded ? "Show less" : "Show more")
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                        .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(Theme.accent)
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(12)
-        .background(
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Theme.trackFill)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(item.failed ? Theme.red.opacity(0.25) : Theme.stroke, lineWidth: 1)
-                )
+                .strokeBorder(item.failed ? Theme.red.opacity(0.25) : Theme.stroke, lineWidth: 0.5)
         )
         .padding(.leading, 35)
     }
