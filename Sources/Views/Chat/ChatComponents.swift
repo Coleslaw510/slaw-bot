@@ -59,8 +59,8 @@ struct ChatHeader: View {
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                 HStack(spacing: 4) {
-                    StatusDot(status: conversation.status, size: 5, pulse: conversation.isExecuting)
-                    Text(activityLine.isEmpty ? conversation.status.label : activityLine)
+                    StatusDot(status: conversation.status, size: 5, pulse: !activityLine.isEmpty)
+                    Text(subtitle)
                         .font(.system(size: 9.5, weight: .medium, design: .rounded))
                         .foregroundStyle(
                             activityLine.isEmpty
@@ -72,5 +72,13 @@ struct ChatHeader: View {
             }
         }
         .frame(maxWidth: 230, alignment: .leading)
+    }
+
+    /// "Running" is the sandbox, not the task. When the agent is idle the
+    /// subtitle says Ready so a finished task does not look in progress.
+    private var subtitle: String {
+        if !activityLine.isEmpty { return activityLine }
+        if conversation.status == .running { return "Ready" }
+        return conversation.status.label
     }
 }

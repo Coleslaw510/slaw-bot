@@ -8,6 +8,10 @@ final class ChatStore: ObservableObject {
     @Published var pending: [MessageItem] = []
     @Published var isLive = false
     @Published private(set) var isLoading = true
+    static let endedStates: Set<String> = [
+        "finished", "idle", "error", "stuck", "paused", "stopped", "deleting", "cancelled"
+    ]
+
     @Published private(set) var isSending = false
 
     /// `private(set)` is file-private, so the send flow in another file
@@ -64,7 +68,13 @@ final class ChatStore: ObservableObject {
     func updateConversation(_ updated: Conversation) {
         guard updated != conversation else { return }
         let wasRunning = conversation.status.canChat
-        conversation = updated
+        var next = updated
+        let server = (next.executionStatus ?? "").lowercased()
+        if Self.endedStates.contains(server) {
+            statusAt = Date()
+            next.executionStatus = server
+        }
+        conversation = next
         rebuild()
         guard updated.status.canChat != wasRunning else { return }
         if updated.status.canChat {

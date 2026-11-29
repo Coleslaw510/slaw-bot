@@ -10,9 +10,8 @@ struct PlanStep: Identifiable, Equatable, Codable {
     var isCurrent: Bool { status == "in_progress" }
 }
 
-/// What the agent is doing right now, derived from OpenHands events.
-/// `thought` is the model's own "about to" line. `headline` is the current
-/// action summary. `steps` is the latest task-tracker plan.
+/// One plain-English status line for the step in flight. Empty once that
+/// step has finished, the run has gone quiet, or the server says it stopped.
 struct AgentActivity: Equatable, Codable {
     enum Phase: String, Codable, Equatable {
         case idle
@@ -40,25 +39,12 @@ struct AgentActivity: Equatable, Codable {
     var statusLine: String {
         let raw: String
         switch phase {
-        case .idle:
+        case .idle, .error:
             raw = ""
-        case .planning:
-            raw = thought.isEmpty ? headline : thought
-        case .working, .waiting, .error:
+        case .planning, .working, .waiting:
             raw = headline
         }
-        let line = raw.isEmpty ? defaultLine : raw
-        return Self.clip(line, limit: 90)
-    }
-
-    private var defaultLine: String {
-        switch phase {
-        case .planning: return "Planning the next step"
-        case .working: return "Working"
-        case .waiting: return "Waiting for confirmation"
-        case .error: return "Something went wrong"
-        case .idle: return ""
-        }
+        return Self.clip(raw, limit: 90)
     }
 
     static let idle = AgentActivity(
@@ -82,108 +68,74 @@ struct AgentActivity: Equatable, Codable {
 }
 
 enum AgentActivityBuilder {
+    private static let terminal: Set<String> = [
+        "finished", "idle", "error", "stuck", "paused", "stopped", "deleting", "cancelled"
+    ]
+
     static func build(
         events: [RawEvent],
         executionStatus: String?,
-        hasPending: Bool
+        hasPending: Bool,
+        now: Date = Date(),
+        lastSignal: Date = .distantPast
     ) -> AgentActivity {
+        let status = (executionStatus ?? "").lowercased()
         let steps = events.last(where: { !$0.steps.isEmpty })?.steps ?? []
         let newest = events.map(\.timestamp).max()
-        let updatedAt = hasPending ? max(newest ?? .distantPast, Date()) : (newest ?? .distantPast)
-        let status = (executionStatus ?? "").lowercased()
-        let executing = hasPending || status == "running" || status == "waiting_for_confirmation"
-        let action = events.last(where: { $0.isAction && !$0.isMessageAction })
-        let unfinished = action.map { !hasObservation(for: $0, in: events) } ?? false
-
-        if !executing {
-            return finished(status: status, events: events, steps: steps, updatedAt: updatedAt)
+        if !hasPending && terminal.contains(status) {
+            return .idle
         }
         if status == "waiting_for_confirmation" {
             return AgentActivity(
                 phase: .waiting,
-                headline: headline(action) ?? "Waiting for confirmation",
-                detail: detail(action),
-                thought: freshThought(action),
-                steps: steps,
-                updatedAt: updatedAt
-            )
-        }
-        if unfinished {
-            return AgentActivity(
-                phase: .working,
-                headline: headline(action) ?? currentStep(steps) ?? "Working",
-                detail: detail(action),
-                thought: freshThought(action),
-                steps: steps,
-                updatedAt: updatedAt
-            )
-        }
-        return AgentActivity(
-            phase: .planning,
-            headline: currentStep(steps) ?? "Planning the next step",
-            detail: "",
-            thought: "",
-            steps: steps,
-            updatedAt: updatedAt
-        )
-    }
-
-    private static func finished(
-        status: String,
-        events: [RawEvent],
-        steps: [PlanStep],
-        updatedAt: Date
-    ) -> AgentActivity {
-        let failed = status == "error" || status == "stuck"
-        if failed, let text = events.last(where: { $0.errorText != nil })?.errorText {
-            return AgentActivity(
-                phase: .error,
-                headline: AgentActivity.clip(text, limit: 160),
+                headline: "Waiting for you to confirm",
                 detail: "",
                 thought: "",
-                steps: steps,
-                updatedAt: updatedAt
+                steps: [],
+                updatedAt: newest ?? now
             )
         }
+
+        let action = events.last(where: { $0.isAction && !$0.isMessageAction })
+        let inFlight = action.map { !isComplete($0, in: events) } ?? false
+        let actionAge = action.map { now.timeIntervalSince($0.timestamp) } ?? PlainStatus.quietSeconds
+        let signalAge = lastSignal > .distantPast ? now.timeIntervalSince(lastSignal) : actionAge
+        let quiet = min(actionAge, signalAge)
+
+        if hasPending && !inFlight {
+            return AgentActivity(
+                phase: .planning,
+                headline: "Working on your message",
+                detail: "",
+                thought: "",
+                steps: [],
+                updatedAt: now
+            )
+        }
+
+        guard inFlight, quiet < PlainStatus.quietSeconds else { return .idle }
         return AgentActivity(
-            phase: .idle,
-            headline: "",
+            phase: .working,
+            headline: PlainStatus.liveLine(action: action, steps: steps),
             detail: "",
             thought: "",
             steps: [],
-            updatedAt: updatedAt
+            updatedAt: action?.timestamp ?? now
         )
     }
 
-    private static func hasObservation(for action: RawEvent, in events: [RawEvent]) -> Bool {
-        events.contains { event in
-            guard event.isObservation, event.timestamp >= action.timestamp else { return false }
-            if let call = action.toolCallId, event.toolCallId == call || event.actionId == call {
-                return true
-            }
-            return event.actionId == action.id
+    /// A step is over when a later result exists, the payload already is a
+    /// result, or any newer action has started. A missing observation id
+    /// must not keep the previous step on screen.
+    private static func isComplete(_ action: RawEvent, in events: [RawEvent]) -> Bool {
+        if PlainStatus.alreadyFinished(action) { return true }
+        return events.contains { event in
+            guard event.id != action.id, event.timestamp >= action.timestamp else { return false }
+            if event.isObservation { return true }
+            if event.isMessage && event.role != "user" { return true }
+            if event.isFinishAction || event.errorText != nil { return true }
+            if event.isAction && !event.isMessageAction { return true }
+            return false
         }
-    }
-
-    private static func headline(_ event: RawEvent?) -> String? {
-        guard let event else { return nil }
-        if let summary = event.summary?.trimmed, !summary.isEmpty { return summary }
-        if let name = event.toolName?.trimmed, !name.isEmpty { return name }
-        return nil
-    }
-
-    private static func detail(_ event: RawEvent?) -> String {
-        guard let detail = event?.detail?.trimmed, !detail.isEmpty else { return "" }
-        if detail == event?.thought || detail == event?.summary { return "" }
-        return AgentActivity.clip(detail, limit: 180)
-    }
-
-    private static func freshThought(_ event: RawEvent?) -> String {
-        event?.thought?.trimmed ?? ""
-    }
-
-    private static func currentStep(_ steps: [PlanStep]) -> String? {
-        if let current = steps.first(where: \.isCurrent) { return current.title }
-        return nil
     }
 }

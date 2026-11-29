@@ -84,11 +84,11 @@ address. Allow it, or put both devices on the same VPN/Tailscale network.
   if that copy fails. Other files need the runtime.
 - Live events from
   `ws(s)://<runtime>/sockets/events/<id>?resend_all=true&session_api_key=...`,
-  with the same session key in the `X-Session-API-Key` header. The thread shows
-  each tool call, the agent's thought, the task-tracker plan, and how long it
-  has been since the last event, so a run that has gone quiet looks different
-  from one that is still streaming. If live events stay unavailable, the app
-  polls and backs off when the runtime port is unreachable.
+  with the same session key in the `X-Session-API-Key` header. While a step is
+  actually in progress the thread shows one plain-English line, and that line
+  goes away when the step finishes or nothing new arrives for 20 seconds.
+  Tool output, URLs, and error dumps stay off the thread. If live events stay
+  unavailable, the app polls and backs off when the runtime port is unreachable.
 - Pause/resume sandbox, rename, copy conversation ID, and close (delete) a
   conversation with confirmation. Closing deletes the conversation and
   releases its sandbox when no other conversation shares it. Archived records
