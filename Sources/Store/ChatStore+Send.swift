@@ -17,7 +17,7 @@ extension ChatStore {
         )
         pending.append(placeholder)
         conversation.executionStatus = "running"
-        isSending = true
+        noteSending(true)
         errorMessage = nil
         failedText = nil
         failedAttachments = []
@@ -36,7 +36,7 @@ extension ChatStore {
                 failedText = content.isEmpty ? nil : content
                 failedAttachments = files
             }
-            isSending = false
+            noteSending(false)
         }
     }
 
