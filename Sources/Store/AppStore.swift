@@ -34,6 +34,13 @@ final class AppStore: ObservableObject {
     @Published private(set) var isCreating = false
     @Published private(set) var createStage = ""
 
+    /// `private(set)` is file-private, so the create flow in another file
+    /// updates progress through this.
+    func noteCreate(active: Bool, stage: String) {
+        isCreating = active
+        createStage = stage
+    }
+
     let notify = NotifyStore()
     let previews = PreviewStore()
     let unread = UnreadStore()

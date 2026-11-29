@@ -186,8 +186,8 @@ struct Composer: View {
                 switch AttachmentPrep.file(at: url) {
                 case .success(let attachment):
                     next.append(attachment)
-                case .failure(let message):
-                    onError(message)
+                case .failure(let error):
+                    onError(error.message)
                 }
             }
             add(next)

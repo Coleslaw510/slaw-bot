@@ -1,6 +1,10 @@
 import UIKit
 import UniformTypeIdentifiers
 
+struct AttachmentReadError: Error {
+    let message: String
+}
+
 enum AttachmentPrep {
     static let maxFileBytes = 8_000_000
 
@@ -20,14 +24,14 @@ enum AttachmentPrep {
         )
     }
 
-    static func file(at url: URL) -> Result<PendingAttachment, String> {
+    static func file(at url: URL) -> Result<PendingAttachment, AttachmentReadError> {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         guard let data = try? Data(contentsOf: url) else {
-            return .failure("Couldn't read \(url.lastPathComponent).")
+            return .failure(AttachmentReadError(message: "Couldn't read \(url.lastPathComponent)."))
         }
         guard data.count <= maxFileBytes else {
-            return .failure("\(url.lastPathComponent) is over 8 MB.")
+            return .failure(AttachmentReadError(message: "\(url.lastPathComponent) is over 8 MB."))
         }
         if let photo = photo(data, index: 0), isImage(url) {
             return .success(PendingAttachment(

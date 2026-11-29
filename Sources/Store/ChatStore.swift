@@ -9,6 +9,12 @@ final class ChatStore: ObservableObject {
     @Published var isLive = false
     @Published private(set) var isLoading = true
     @Published private(set) var isSending = false
+
+    /// `private(set)` is file-private, so the send flow in another file
+    /// updates this through here.
+    func noteSending(_ sending: Bool) {
+        isSending = sending
+    }
     @Published var isWorking = false
     @Published var activity: AgentActivity = .idle
     @Published var lastSignal = Date.distantPast
