@@ -41,7 +41,7 @@ struct ChatTimelineView: View {
                         }
 
                         if chat.activity.showsCard {
-                            ActivityCard(activity: chat.activity, signal: chat.lastSignal)
+                            ActivityCard(activity: chat.activity)
                                 .id("working")
                         }
 

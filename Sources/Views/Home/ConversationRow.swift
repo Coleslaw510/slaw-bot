@@ -40,7 +40,7 @@ struct ConversationRow: View {
                 .font(.system(size: 16, weight: isUnread ? .bold : .semibold, design: .rounded))
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1)
-            if conversation.isExecuting { WorkingBars() }
+            if activityLine?.isEmpty == false { WorkingBars() }
             Spacer(minLength: 4)
             Text(conversation.updatedDate.relativeShort)
                 .font(.system(size: 11, weight: .medium, design: .rounded))

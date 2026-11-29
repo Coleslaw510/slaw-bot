@@ -17,7 +17,7 @@ extension ChatStore {
         for json in jsonItems {
             guard let event = RawEvent(json: json) else { continue }
             if event.isHeartbeat {
-                noteSignal()
+                if event.timestamp.timeIntervalSinceNow > -5 { noteSignal() }
                 continue
             }
             if event.executionStatus != nil {
@@ -100,7 +100,8 @@ extension ChatStore {
             orderedEvents: ordered,
             pending: pending,
             isExecuting: conversation.isExecuting,
-            executionStatus: conversation.executionStatus
+            executionStatus: conversation.executionStatus,
+            lastSignal: lastSignal
         )
         let decorated = decorate(output.items)
         if decorated != timeline { timeline = decorated }
