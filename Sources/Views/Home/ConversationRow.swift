@@ -3,6 +3,7 @@ import SwiftUI
 struct ConversationRow: View {
     let conversation: Conversation
     let preview: MessagePreview?
+    let activityLine: String?
     let isUnread: Bool
     let onOpen: () -> Void
     let onPause: () -> Void
@@ -49,26 +50,30 @@ struct ConversationRow: View {
 
     private var subtitle: some View {
         HStack(alignment: .center, spacing: 8) {
-            if let preview {
-                Text(preview.isUser ? "You: \(preview.singleLine)" : preview.singleLine)
-                    .font(.system(size: 13.5, weight: isUnread ? .medium : .regular))
-                    .foregroundStyle(isUnread ? Theme.textPrimary : Theme.textSecondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-            } else {
-                Text(conversation.status.label)
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(Theme.textTertiary)
-                    .lineLimit(1)
-            }
+            Text(subtitleText)
+                .font(.system(size: 13.5, weight: isUnread || activityLine != nil ? .medium : .regular))
+                .foregroundStyle(isUnread || activityLine != nil ? Theme.textPrimary : Theme.textSecondary)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
             Spacer(minLength: 6)
             if isUnread {
-                Circle()
-                    .fill(Theme.blue)
-                    .frame(width: 9, height: 9)
+                Text("New")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Theme.blue))
                     .accessibilityLabel("Unread")
             }
         }
+    }
+
+    private var subtitleText: String {
+        if let activityLine, !activityLine.isEmpty { return activityLine }
+        if let preview {
+            return preview.isUser ? "You: \(preview.singleLine)" : preview.singleLine
+        }
+        return conversation.status.label
     }
 
     private var footer: some View {

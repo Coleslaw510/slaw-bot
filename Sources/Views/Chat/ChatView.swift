@@ -6,6 +6,7 @@ import UIKit
 
     @StateObject private var chat: ChatStore
     @State private var draft = ""
+    @State private var attachments: [PendingAttachment] = []
     @State private var showClose = false
     @State private var showRename = false
     @State private var renameText = ""
@@ -28,7 +29,10 @@ import UIKit
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                ChatHeader(conversation: chat.conversation)
+                ChatHeader(
+                    conversation: chat.conversation,
+                    activityLine: chat.activity.showsCard ? chat.activity.statusLine : ""
+                )
             }
             ToolbarItem(placement: .topBarTrailing) {
                 menu
@@ -37,14 +41,18 @@ import UIKit
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Composer(
                 text: $draft,
+                attachments: $attachments,
                 isEnabled: chat.conversation.status.canChat,
                 isSending: chat.isSending,
-                placeholder: composerPlaceholder
+                placeholder: composerPlaceholder,
+                onError: { chat.errorMessage = $0 }
             ) {
                 let content = draft
+                let files = attachments
                 draft = ""
+                attachments = []
                 forceScroll += 1
-                chat.send(content)
+                chat.send(content, attachments: files)
             }
         }
         .task { @MainActor in
@@ -77,6 +85,11 @@ import UIKit
             guard let value else { return }
             draft = draft.isEmpty ? value : value + "\n" + draft
             DispatchQueue.main.async { chat.failedText = nil }
+        }
+        .onChange(of: chat.failedAttachments) { _, value in
+            guard !value.isEmpty else { return }
+            attachments = value
+            DispatchQueue.main.async { chat.failedAttachments = [] }
         }
         .sheet(isPresented: $showClose) {
             CloseConversationSheet(conversation: chat.conversation) {

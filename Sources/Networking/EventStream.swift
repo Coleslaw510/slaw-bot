@@ -21,8 +21,8 @@ final class EventStream {
         self.onStateChange = onStateChange
 
         let configuration = URLSessionConfiguration.default
-        configuration.timeoutIntervalForRequest = 20
-        configuration.waitsForConnectivity = true
+        configuration.timeoutIntervalForRequest = 12
+        configuration.waitsForConnectivity = false
         let session = URLSession(configuration: configuration)
         var request = URLRequest(url: url)
         request.setValue(sessionKey, forHTTPHeaderField: "X-Session-API-Key")

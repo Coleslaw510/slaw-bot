@@ -1,70 +1,92 @@
 import Foundation
 
 extension AppStore {
-    /// Fills in home-list previews for conversations that have never been
-    /// opened on this device. Runs a few at a time so a refresh stays cheap;
-    /// the runtime is the only source of message text on this deployment.
+    /// One conversation per pass. Executing rows go first so the list can show
+    /// what the agent is doing without opening a socket per thread.
     func scheduleBackfill() {
-        guard backfillAllowed, Date().timeIntervalSince(lastBackfill) > 45 else { return }
+        guard backfillAllowed, Date().timeIntervalSince(lastBackfill) > 8 else { return }
         lastBackfill = Date()
-        Task { await backfillPreviews() }
+        Task { await refreshOnePreview() }
     }
 
-    /// Refreshes the three stalest previews per pass, so a row that just
-    /// changed bubbles back to the front without touching every runtime at once.
-    private func backfillPreviews(batch: Int = 3) async {
+    private func refreshOnePreview() async {
         guard backfillAllowed, let client else { return }
-        let live = conversations.filter { conversation in
-            conversation.status == .running
-                && !(conversation.sessionApiKey ?? "").isEmpty
-                && conversation.runtimeURL != nil
-        }
-        guard !live.isEmpty else { return }
-
+        guard let conversation = nextPreviewTarget() else { return }
         backfillAllowed = false
         defer { backfillAllowed = true }
 
-        let slice = live.sorted { lhs, rhs in
-            let left = previews.preview(for: lhs.id)?.date ?? .distantPast
-            let right = previews.preview(for: rhs.id)?.date ?? .distantPast
-            return left < right
-        }.prefix(batch)
+        var items = (try? await client.events(conversationId: conversation.id, limit: 30, recent: true)) ?? []
+        if items.isEmpty {
+            items = await runtimeSnapshot(for: conversation)
+        }
+        guard !items.isEmpty else { return }
+        applyPreview(items, conversation: conversation)
+    }
 
-        for conversation in slice {
-            guard let base = RuntimeURL.resolve(
+    private func nextPreviewTarget() -> Conversation? {
+        if let running = conversations.first(where: { $0.isExecuting && $0.id != openChatId }) {
+            return running
+        }
+        return conversations
+            .filter { $0.status == .running && $0.id != openChatId }
+            .sorted { lhs, rhs in
+                let left = previews.preview(for: lhs.id)?.date ?? .distantPast
+                let right = previews.preview(for: rhs.id)?.date ?? .distantPast
+                return left < right
+            }
+            .first
+    }
+
+    private func runtimeSnapshot(for conversation: Conversation) async -> [[String: Any]] {
+        guard runtime.allowsRequest(),
+              let client,
+              let key = conversation.sessionApiKey, !key.isEmpty,
+              let base = RuntimeURL.resolve(
                 conversation: conversation,
                 serverBase: client.baseURL,
                 override: runtimeOverride
-            ), let key = conversation.sessionApiKey else { continue }
-            let items = (try? await RuntimeClient.events(
+              ) else { return [] }
+        do {
+            let items = try await RuntimeClient.events(
                 base: base,
                 conversationId: conversation.id,
                 sessionKey: key,
-                limit: 40
-            )) ?? []
-            guard let last = Self.lastMessage(in: items) else { continue }
-            previews.record(
-                last.text,
-                isUser: last.role == "user",
-                date: last.timestamp ?? conversation.updatedDate,
-                for: conversation.id
+                limit: 25,
+                recent: true
             )
+            runtime.succeeded()
+            return items
+        } catch {
+            runtime.failed()
+            return []
         }
     }
 
-    private static func lastMessage(in jsonItems: [[String: Any]]) -> MessageItem? {
-        let events = jsonItems.compactMap(RawEvent.init(json:))
+    private func applyPreview(_ jsonItems: [[String: Any]], conversation: Conversation) {
+        let events = jsonItems.compactMap(RawEvent.init(json:)).sorted { $0.timestamp < $1.timestamp }
         let output = ChatTimelineBuilder.build(
-            orderedEvents: events.sorted { $0.timestamp < $1.timestamp },
+            orderedEvents: events,
             pending: [],
-            canChat: true,
-            isExecuting: false
+            isExecuting: conversation.isExecuting,
+            executionStatus: conversation.executionStatus
         )
-        for item in output.items.reversed() {
-            if case .message(let message) = item, !message.isPending {
-                return message
-            }
+        activity.record(
+            conversation.isExecuting || output.activity.showsCard ? output.activity : .idle,
+            for: conversation.id
+        )
+        guard let last = output.items.reversed().compactMap({ item -> MessageItem? in
+            if case .message(let message) = item, !message.isPending { return message }
+            return nil
+        }).first else { return }
+        let previous = previews.preview(for: conversation.id)?.text
+        previews.record(
+            last.text,
+            isUser: last.role == "user",
+            date: last.timestamp ?? conversation.updatedDate,
+            for: conversation.id
+        )
+        if conversation.id != openChatId, let previous, previous != last.text.trimmed {
+            unread.markActivity(conversation.id)
         }
-        return nil
     }
 }

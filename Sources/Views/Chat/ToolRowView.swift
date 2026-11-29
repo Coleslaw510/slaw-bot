@@ -16,7 +16,7 @@ struct ToolRowView: View {
                         (item.failed ? Theme.red : Theme.accent).opacity(0.12)
                     ))
 
-                Text(displayName)
+                Text(item.title.isEmpty ? displayName : item.title)
                     .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)

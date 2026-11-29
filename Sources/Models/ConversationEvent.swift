@@ -17,6 +17,10 @@ struct RawEvent {
     let failed: Bool
     let errorText: String?
     let executionStatus: String?
+    let summary: String?
+    let thought: String?
+    let steps: [PlanStep]
+    let isHeartbeat: Bool
 
     init?(json: [String: Any]) {
         let kind = json["kind"] as? String ?? ""
@@ -42,8 +46,10 @@ struct RawEvent {
         var output: String? = nil
         var exitCode: Int? = nil
         var failed = false
+        let action = json["action"] as? [String: Any]
+        let extra = Self.details(json: json, action: action)
 
-        if let action = json["action"] as? [String: Any] {
+        if let action {
             toolKind = action["kind"] as? String
             if toolName == nil {
                 toolName = Self.label(fromKind: toolKind, suffix: "Action")
@@ -98,6 +104,10 @@ struct RawEvent {
         self.exitCode = exitCode
         self.failed = failed
         self.errorText = errorText
+        self.summary = extra.summary
+        self.thought = extra.thought
+        self.steps = extra.steps
+        self.isHeartbeat = extra.isHeartbeat
         // ConversationStateUpdateEvent carries {key, value}; other events may
         // nest the whole state under "value".
         let key = json["key"] as? String
@@ -156,7 +166,7 @@ struct RawEvent {
         return label.contains("finish") || label.contains("message")
     }
 
-    private static func text(from any: Any?) -> String? {
+    static func text(from any: Any?) -> String? {
         if let string = any as? String {
             return string.trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -205,43 +215,3 @@ struct RawEvent {
     }
 }
 
-enum TimelineItem: Identifiable, Equatable {
-    case message(MessageItem)
-    case tool(ToolItem)
-    case error(ErrorItem)
-
-    var id: String {
-        switch self {
-        case .message(let item): return item.id
-        case .tool(let item): return item.id
-        case .error(let item): return item.id
-        }
-    }
-}
-
-struct MessageItem: Identifiable, Equatable {
-    let id: String
-    let role: String
-    let text: String
-    let timestamp: Date?
-    let isPending: Bool
-
-    var isUser: Bool { role == "user" }
-}
-
-struct ToolItem: Identifiable, Equatable {
-    let id: String
-    let toolName: String
-    let kind: String
-    let detail: String
-    var output: String
-    var exitCode: Int?
-    var failed: Bool
-    var isObservation: Bool
-    let timestamp: Date?
-}
-
-struct ErrorItem: Identifiable, Equatable {
-    let id: String
-    let text: String
-}

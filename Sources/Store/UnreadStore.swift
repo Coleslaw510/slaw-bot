@@ -1,39 +1,48 @@
 import Foundation
 
-/// Tracks which conversations were seen since their last activity, so the home
-/// list can show a blue dot like Messages. The server does not move
-/// `updated_at` when a task finishes, so activity is recorded by the store when
-/// the poller sees a conversation change state. The first run seeds every
-/// existing conversation as read, which avoids a wall of dots on install.
+/// Tracks which conversations changed since the user last opened them.
+/// The server does not move `updated_at` when a task finishes, and a cold
+/// launch used to forget anything that happened while the app was closed.
+/// Snapshots of status, timestamp, and preview are persisted so the next
+/// launch can still raise the blue badge.
 @MainActor
 final class UnreadStore: ObservableObject {
     private static let readKey = "slawbot.lastRead"
     private static let activityKey = "slawbot.activity"
+    private static let snapshotKey = "slawbot.readSnapshots"
     private static let seededKey = "slawbot.lastReadSeededAt"
     private static let limit = 400
 
+    struct Snapshot: Codable, Equatable {
+        var execution: String
+        var updatedAt: Double
+        var preview: String
+    }
+
     @Published private(set) var lastRead: [String: Date]
     @Published private(set) var activity: [String: Date]
+    private var snapshots: [String: Snapshot]
 
     init() {
-        lastRead = Self.load(Self.readKey)
-        activity = Self.load(Self.activityKey)
+        lastRead = Self.loadDates(Self.readKey)
+        activity = Self.loadDates(Self.activityKey)
+        snapshots = Self.loadSnapshots()
     }
 
     func isUnread(_ conversation: Conversation) -> Bool {
         guard conversation.status != .archived else { return false }
         let changed = activity[conversation.id] ?? .distantPast
-        if changed > (lastRead[conversation.id] ?? .distantPast) { return true }
-        // A conversation created after the first run counts as new.
-        guard let seededAt = Self.seededAt else { return false }
-        return (conversation.createdAt ?? conversation.updatedDate) > seededAt
+        return changed > (lastRead[conversation.id] ?? .distantPast)
     }
 
-    /// Something happened in a conversation the user is not looking at.
+    func unreadCount(in conversations: [Conversation]) -> Int {
+        conversations.reduce(0) { $0 + (isUnread($1) ? 1 : 0) }
+    }
+
     func markActivity(_ conversationId: String, at date: Date = Date()) {
         guard activity[conversationId] ?? .distantPast < date else { return }
         activity[conversationId] = date
-        persist()
+        persistMarks()
     }
 
     func markRead(_ conversation: Conversation) {
@@ -43,22 +52,73 @@ final class UnreadStore: ObservableObject {
     func markRead(_ conversation: Conversation, at date: Date) {
         guard lastRead[conversation.id] ?? .distantPast < date else { return }
         lastRead[conversation.id] = date
-        persist()
+        persistMarks()
+    }
+
+    /// Compares this refresh with the last one the phone actually stored.
+    /// The first sight of the library (and the migration from older builds)
+    /// records snapshots without badging, so install does not light up every row.
+    func reconcile(
+        _ conversations: [Conversation],
+        previews: [String: MessagePreview],
+        openChatId: String?,
+        announceNew: Bool = true
+    ) {
+        if snapshots.isEmpty {
+            for conversation in conversations {
+                snapshots[conversation.id] = snapshot(conversation, previews: previews)
+                if Self.seededAt == nil {
+                    lastRead[conversation.id] = Date()
+                }
+            }
+            if Self.seededAt == nil {
+                UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.seededKey)
+            }
+            persistMarks()
+            persistSnapshots()
+            return
+        }
+
+        for conversation in conversations {
+            let next = snapshot(conversation, previews: previews)
+            if let previous = snapshots[conversation.id] {
+                let hidden = conversation.id == openChatId || conversation.status == .archived
+                if !hidden && changed(previous, next) {
+                    markActivity(conversation.id)
+                }
+            } else if announceNew && conversation.id != openChatId && conversation.status != .archived {
+                markActivity(conversation.id)
+            }
+            snapshots[conversation.id] = next
+        }
+        persistSnapshots()
     }
 
     func seed(_ conversations: [Conversation]) {
-        guard Self.seededAt == nil else { return }
-        for conversation in conversations {
-            lastRead[conversation.id] = conversation.updatedDate
-        }
-        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.seededKey)
-        persist()
+        reconcile(conversations, previews: [:], openChatId: nil)
     }
 
     func forget(_ conversationId: String) {
         lastRead.removeValue(forKey: conversationId)
         activity.removeValue(forKey: conversationId)
-        persist()
+        snapshots.removeValue(forKey: conversationId)
+        persistMarks()
+        persistSnapshots()
+    }
+
+    private func snapshot(_ conversation: Conversation, previews: [String: MessagePreview]) -> Snapshot {
+        Snapshot(
+            execution: conversation.executionStatus ?? "",
+            updatedAt: conversation.updatedDate.timeIntervalSince1970,
+            preview: previews[conversation.id]?.text ?? ""
+        )
+    }
+
+    private func changed(_ previous: Snapshot, _ next: Snapshot) -> Bool {
+        if previous.execution != next.execution { return true }
+        if next.updatedAt > previous.updatedAt + 1 { return true }
+        if !previous.preview.isEmpty && previous.preview != next.preview { return true }
+        return false
     }
 
     private static var seededAt: Date? {
@@ -66,11 +126,20 @@ final class UnreadStore: ObservableObject {
         return value > 0 ? Date(timeIntervalSince1970: value) : nil
     }
 
-    private func persist() {
+    private func persistMarks() {
         trim(&lastRead)
         trim(&activity)
         UserDefaults.standard.set(lastRead.times, forKey: Self.readKey)
         UserDefaults.standard.set(activity.times, forKey: Self.activityKey)
+    }
+
+    private func persistSnapshots() {
+        if snapshots.count > Self.limit {
+            let keep = snapshots.keys.prefix(Self.limit)
+            snapshots = snapshots.filter { keep.contains($0.key) }
+        }
+        guard let data = try? JSONEncoder().encode(snapshots) else { return }
+        UserDefaults.standard.set(data, forKey: Self.snapshotKey)
     }
 
     private func trim(_ marks: inout [String: Date]) {
@@ -79,11 +148,27 @@ final class UnreadStore: ObservableObject {
         marks = Dictionary(uniqueKeysWithValues: keep.map { ($0.key, $0.value) })
     }
 
-    private static func load(_ key: String) -> [String: Date] {
+    private static func loadDates(_ key: String) -> [String: Date] {
         guard let stored = UserDefaults.standard.dictionary(forKey: key) else { return [:] }
         return stored.compactMapValues { value in
-            (value as? Double).map(Date.init(timeIntervalSince1970:))
+            let seconds: Double?
+            if let number = value as? NSNumber {
+                seconds = number.doubleValue
+            } else if let number = value as? Double {
+                seconds = number
+            } else {
+                seconds = nil
+            }
+            return seconds.map(Date.init(timeIntervalSince1970:))
         }
+    }
+
+    private static func loadSnapshots() -> [String: Snapshot] {
+        guard let data = UserDefaults.standard.data(forKey: snapshotKey),
+              let decoded = try? JSONDecoder().decode([String: Snapshot].self, from: data) else {
+            return [:]
+        }
+        return decoded
     }
 }
 

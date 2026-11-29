@@ -44,14 +44,6 @@ struct APIClient {
         let nextPageId: String?
     }
 
-    func searchConversations(limit: Int = 50) async throws -> [Conversation] {
-        let page: ConversationPage = try await get(
-            "api/v1/app-conversations/search",
-            query: [URLQueryItem(name: "limit", value: String(limit))]
-        )
-        return page.items
-    }
-
     func conversation(id: String) async throws -> Conversation {
         let items: [Conversation] = try await get(
             "api/v1/app-conversations",
@@ -106,35 +98,24 @@ struct APIClient {
     }
 
     func sendMessage(conversationId: String, text: String) async throws {
+        try await sendMessage(
+            conversationId: conversationId,
+            blocks: [["type": "text", "text": text]]
+        )
+    }
+
+    func sendMessage(conversationId: String, blocks: [[String: Any]]) async throws {
         let body: [String: Any] = [
             "role": "user",
-            "content": [["type": "text", "text": text]],
+            "content": blocks,
             "run": true
         ]
         _ = try await perform(
             "POST",
             "api/v1/app-conversations/\(conversationId)/send-message",
             json: body,
-            timeout: 25
+            timeout: blocks.count > 1 ? 60 : 25
         )
-    }
-
-    func events(conversationId: String, limit: Int = 100, since: Date? = nil) async throws -> [[String: Any]] {
-        var query = [URLQueryItem(name: "limit", value: String(limit))]
-        if let since {
-            query.append(URLQueryItem(name: "timestamp__gte", value: JSONCoding.serverTimestamp(since)))
-        }
-        let data = try await perform(
-            "GET",
-            "api/v1/conversation/\(conversationId)/events/search",
-            query: query
-        )
-        guard let dataObject = try? JSONSerialization.jsonObject(with: data),
-              let object = dataObject as? [String: Any],
-              let items = object["items"] as? [[String: Any]] else {
-            return []
-        }
-        return items
     }
 
     func checkConnection() async throws {
@@ -189,7 +170,7 @@ struct APIClient {
 
         let result: (Data, URLResponse)
         do {
-            result = try await URLSession.shared.data(for: request)
+            result = try await NetworkSession.shared.data(for: request)
         } catch {
             throw APIError.transport(error.localizedDescription)
         }

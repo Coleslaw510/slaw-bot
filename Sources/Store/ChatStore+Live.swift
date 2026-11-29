@@ -7,7 +7,7 @@ extension ChatStore {
             isLive = false
             return
         }
-        guard let app,
+        guard let app, app.runtime.allowsRequest(),
               let key = conversation.sessionApiKey, !key.isEmpty,
               let base = RuntimeURL.resolve(
                 conversation: conversation,
@@ -69,7 +69,8 @@ extension ChatStore {
                 guard let self, self.active else { return }
                 await self.pollOnce()
                 let busy = self.isWorking || self.isSending
-                let interval: UInt64 = busy ? 800_000_000 : 3_000_000_000
+                let runtimeUp = self.app?.runtime.allowsRequest() ?? false
+                let interval: UInt64 = !runtimeUp ? 4_000_000_000 : (busy ? 1_200_000_000 : 3_000_000_000)
                 try? await Task.sleep(nanoseconds: interval)
             }
         }
@@ -94,7 +95,7 @@ extension ChatStore {
             items = fetched
         }
         if items.isEmpty {
-            items = await runtimeEvents(limit: 200)
+            items = await runtimeEvents(limit: 80)
         }
         ingestBatch(items)
     }

@@ -46,22 +46,9 @@ struct ChatBanner: View {
     }
 }
 
-struct ThinkingIndicator: View {
-    var body: some View {
-        HStack(spacing: 9) {
-            WorkingBars()
-            Text("Working")
-                .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundStyle(Theme.textSecondary)
-            Spacer()
-        }
-        .padding(.leading, 44)
-        .padding(.vertical, 3)
-    }
-}
-
 struct ChatHeader: View {
     let conversation: Conversation
+    var activityLine: String = ""
 
     var body: some View {
         HStack(spacing: 9) {
@@ -72,10 +59,15 @@ struct ChatHeader: View {
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                 HStack(spacing: 4) {
-                    StatusDot(status: conversation.status, size: 5, pulse: true)
-                    Text(conversation.status.label)
+                    StatusDot(status: conversation.status, size: 5, pulse: conversation.isExecuting)
+                    Text(activityLine.isEmpty ? conversation.status.label : activityLine)
                         .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                        .foregroundStyle(Theme.statusColor(conversation.status))
+                        .foregroundStyle(
+                            activityLine.isEmpty
+                                ? Theme.statusColor(conversation.status)
+                                : Theme.textSecondary
+                        )
+                        .lineLimit(1)
                 }
             }
         }

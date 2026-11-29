@@ -10,9 +10,13 @@ final class ChatStore: ObservableObject {
     @Published private(set) var isLoading = true
     @Published private(set) var isSending = false
     @Published var isWorking = false
+    @Published var activity: AgentActivity = .idle
+    @Published var lastSignal = Date.distantPast
     @Published var retryCount = 0
     @Published var errorMessage: String?
     @Published var failedText: String?
+    @Published var failedAttachments: [PendingAttachment] = []
+    var thumbs: [String: [Data]] = [:]
 
     weak var app: AppStore?
     let stream = EventStream()
@@ -21,6 +25,7 @@ final class ChatStore: ObservableObject {
     var ordered: [RawEvent] = []
     var needsReorder = false
     var lastEventTimestamp: Date?
+    var statusAt = Date.distantPast
     var runtimeFailures = 0
 
     var active = false
@@ -65,57 +70,6 @@ final class ChatStore: ObservableObject {
             pollTask?.cancel()
             pollTask = nil
             isLive = false
-        }
-    }
-
-    func send(_ text: String) {
-        let content = text.trimmed
-        guard !content.isEmpty, let app else { return }
-        let placeholder = MessageItem(
-            id: "pending-\(UUID().uuidString)",
-            role: "user",
-            text: content,
-            timestamp: Date(),
-            isPending: true
-        )
-        pending.append(placeholder)
-        conversation.executionStatus = "running"
-        isSending = true
-        errorMessage = nil
-        failedText = nil
-        rebuild()
-
-        Task {
-            do {
-                try await post(content, app: app)
-                markSent(placeholder)
-                pollSoon()
-            } catch {
-                pending.removeAll { $0.id == placeholder.id }
-                rebuild()
-                errorMessage = error.localizedDescription
-                failedText = content
-            }
-            isSending = false
-        }
-    }
-
-    private func post(_ content: String, app: AppStore) async throws {
-        do {
-            try await app.sendMessage(conversationId: conversation.id, text: content)
-        } catch {
-            guard let key = conversation.sessionApiKey,
-                  let base = RuntimeURL.resolve(
-                    conversation: conversation,
-                    serverBase: app.baseURL,
-                    override: app.runtimeOverride
-                  ) else { throw error }
-            try await RuntimeClient.send(
-                base: base,
-                conversationId: conversation.id,
-                sessionKey: key,
-                text: content
-            )
         }
     }
 
@@ -176,7 +130,7 @@ final class ChatStore: ObservableObject {
             conversation = updated
         }
         guard active else { return }
-        if let app, let items = try? await app.events(conversationId: conversation.id) {
+        if let app, let items = try? await app.events(conversationId: conversation.id, recent: true) {
             ingestBatch(items)
         }
         isLoading = false
@@ -187,7 +141,7 @@ final class ChatStore: ObservableObject {
         if timeline.isEmpty {
             Task { [weak self] in
                 guard let self else { return }
-                let items = await self.runtimeEvents(limit: 400)
+                let items = await self.runtimeEvents(limit: 100)
                 guard self.active, !items.isEmpty else { return }
                 self.ingestBatch(items)
             }
@@ -196,10 +150,10 @@ final class ChatStore: ObservableObject {
 
     private func loadHistory() async {
         guard let app else { return }
-        let items = (try? await app.events(conversationId: conversation.id)) ?? []
+        let items = (try? await app.events(conversationId: conversation.id, recent: true)) ?? []
         ingestBatch(items)
         guard items.isEmpty else { return }
-        let deep = await runtimeEvents(limit: 400)
+        let deep = await runtimeEvents(limit: 100)
         ingestBatch(deep)
     }
 }

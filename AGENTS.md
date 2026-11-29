@@ -61,12 +61,14 @@ before theorising.
 - `AppStore` is the root `ObservableObject`; it owns `PreviewStore`,
   `UnreadStore`, `NotifyStore` and the polling loop. Extensions live in
   `AppStore+*.swift` (keep them there rather than growing `AppStore.swift`).
-- `UnreadStore` follows execution-status changes seen by the poller, because the
-  server does not move `updated_at` when a task finishes. `AppStore.openChatId`
-  suppresses dots for the conversation on screen.
+- `UnreadStore` compares each refresh with a persisted snapshot of execution
+ status, `updated_at`, and preview text, including the first refresh after a
+ cold launch. The server does not move `updated_at` when a task finishes.
+ `AppStore.openChatId` suppresses dots for the conversation on screen.
 - `PreviewStore` caches the newest message line per conversation. The app server
-  returns no events on this deployment, so previews come from opened chats plus a
-  runtime backfill that refreshes the stalest three rows.
+ returns no events on this deployment, so previews come from opened chats plus
+ one runtime backfill at a time, executing conversations first. `ActivityStore`
+ keeps the current plan and action for the home row.
 - Live events stream from the sandbox runtime, not the app server;
   `RuntimeURL.resolve` handles the host override.
 - `ChatStore` builds the timeline; `ChatTimelineView` uses

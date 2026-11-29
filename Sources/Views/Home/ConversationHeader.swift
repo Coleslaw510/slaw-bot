@@ -1,12 +1,16 @@
 import SwiftUI
 
 struct ConversationHeader: View {
+    @ObservedObject var unread: UnreadStore
+    let conversations: [Conversation]
     let reachable: Bool
     let host: String
     let balanceTitle: String
     let isBalanceLoading: Bool
     let onBalance: () -> Void
     let onSettings: () -> Void
+
+    private var unreadCount: Int { unread.unreadCount(in: conversations) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -18,9 +22,19 @@ struct ConversationHeader: View {
                         .font(.system(size: 10, weight: .bold, design: .rounded))
                         .tracking(2.4)
                         .foregroundStyle(Theme.accent)
-                    Text("Conversations")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .foregroundStyle(Theme.textPrimary)
+                    HStack(spacing: 8) {
+                        Text("Conversations")
+                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .foregroundStyle(Theme.textPrimary)
+                        if unreadCount > 0 {
+                            Text("\(unreadCount) new")
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .foregroundStyle(Color.white)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Capsule().fill(Theme.blue))
+                        }
+                    }
                     HStack(spacing: 7) {
                         StatusDot(status: reachable ? .running : .error, size: 7, pulse: true)
                         Text(reachable ? "Connected" : "Offline")

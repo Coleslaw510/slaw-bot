@@ -37,6 +37,10 @@ final class AppStore: ObservableObject {
     let notify = NotifyStore()
     let previews = PreviewStore()
     let unread = UnreadStore()
+    let activity = ActivityStore()
+    let runtime = RuntimeReachability()
+    @Published var olderPageId: String?
+    var listEpoch = 0
 
     private var pollTask: Task<Void, Never>?
     private var started = false
@@ -88,18 +92,22 @@ final class AppStore: ObservableObject {
             refreshInFlight = false
         }
         do {
-            let items = try await client.searchConversations(limit: 60)
-            recordActivity(in: items)
-            conversations = items.sorted { lhs, rhs in
-                if lhs.status.isActive != rhs.status.isActive {
-                    return lhs.status.isActive
-                }
-                return lhs.updatedDate > rhs.updatedDate
-            }
-            unread.seed(conversations)
-            notify.track(conversations, serverURL: serverURL)
+            if !silent { listEpoch += 1 }
+            let epoch = listEpoch
+            let page = try await client.searchConversations(limit: 100)
+            guard silent || epoch == listEpoch else { return }
+            publish(merge(page.items, replacing: false))
             isReachable = true
             lastError = nil
+            if !silent {
+                olderPageId = nil
+                if let next = page.nextPageId {
+                    let first = page.items
+                    Task { await self.loadRest(first: first, after: next, epoch: epoch) }
+                } else {
+                    publish(page.items, announceNew: false)
+                }
+            }
         } catch {
             isReachable = false
             if !silent { lastError = error.localizedDescription }
@@ -109,52 +117,13 @@ final class AppStore: ObservableObject {
         }
     }
 
-    func createConversation(
-        title: String,
-        prompt: String,
-        model: String?
-    ) async throws -> Conversation {
-        guard let client else { throw APIError.badURL }
-        isCreating = true
-        createStage = "Starting"
-        defer {
-            isCreating = false
-            createStage = ""
-        }
-
-        let first = try await client.createConversation(title: title, prompt: prompt, model: model)
-        var task = first
-        let deadline = Date().addingTimeInterval(180)
-
-        while !task.isReady {
-            if task.isFailed {
-                throw APIError.server(status: 500, message: task.detail ?? "Could not start the conversation.")
-            }
-            if Date() > deadline {
-                throw APIError.transport("The sandbox took too long to start. Try again.")
-            }
-            createStage = task.progressLabel
-            try await Task.sleep(nanoseconds: 1_500_000_000)
-            if let next = try await client.startTask(id: first.id) {
-                task = next
-            }
-        }
-
-        guard let conversationId = task.appConversationId else {
-            throw APIError.server(status: 500, message: "The server did not return a conversation id.")
-        }
-        createStage = "Opening"
-        let conversation = try await client.conversation(id: conversationId)
-        await refresh(silent: true)
-        return conversation
-    }
-
     func close(_ conversation: Conversation) async throws {
         guard let client else { throw APIError.badURL }
         try await client.deleteConversation(id: conversation.id)
         conversations.removeAll { $0.id == conversation.id }
         previews.forget(conversation.id)
         unread.forget(conversation.id)
+        activity.forget(conversation.id)
     }
 
     func pause(_ conversation: Conversation) async throws {
@@ -187,9 +156,34 @@ final class AppStore: ObservableObject {
         try await client.sendMessage(conversationId: conversationId, text: text)
     }
 
-    func events(conversationId: String, since: Date? = nil) async throws -> [[String: Any]] {
+    func sendMessage(conversationId: String, blocks: [[String: Any]]) async throws {
         guard let client else { throw APIError.badURL }
-        return try await client.events(conversationId: conversationId, limit: 100, since: since)
+        try await client.sendMessage(conversationId: conversationId, blocks: blocks)
+    }
+
+    func loadOlder() async {
+        guard !refreshInFlight, let client, let pageId = olderPageId else { return }
+        refreshInFlight = true
+        defer { refreshInFlight = false }
+        let epoch = listEpoch
+        guard let page = try? await client.searchConversations(limit: 100, pageId: pageId) else { return }
+        guard epoch == listEpoch else { return }
+        olderPageId = page.nextPageId
+        publish(merge(page.items, replacing: false), announceNew: false)
+    }
+
+    func events(
+        conversationId: String,
+        since: Date? = nil,
+        recent: Bool = false
+    ) async throws -> [[String: Any]] {
+        guard let client else { throw APIError.badURL }
+        return try await client.events(
+            conversationId: conversationId,
+            limit: recent ? 80 : 100,
+            since: since,
+            recent: recent
+        )
     }
 
     func loadSettings() async {

@@ -81,7 +81,8 @@ enum RuntimeClient {
         conversationId: String,
         sessionKey: String,
         limit: Int = 100,
-        since: Date? = nil
+        since: Date? = nil,
+        recent: Bool = false
     ) async throws -> [[String: Any]] {
         guard var url = RuntimeURL.endpoint(
             base: base,
@@ -89,6 +90,9 @@ enum RuntimeClient {
         ) else { throw APIError.badURL }
 
         var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if recent && since == nil {
+            query.append(URLQueryItem(name: "sort_order", value: "TIMESTAMP_DESC"))
+        }
         if let since {
             query.append(URLQueryItem(name: "timestamp__gte", value: JSONCoding.serverTimestamp(since)))
         }
@@ -96,15 +100,25 @@ enum RuntimeClient {
 
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
-        request.timeoutInterval = 6
+        request.timeoutInterval = 3
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(sessionKey, forHTTPHeaderField: "X-Session-API-Key")
 
         let result: (Data, URLResponse)
         do {
-            result = try await URLSession.shared.data(for: request)
+            result = try await NetworkSession.shared.data(for: request)
         } catch {
             throw APIError.transport(error.localizedDescription)
+        }
+        if let http = result.1 as? HTTPURLResponse, http.statusCode == 422, recent {
+            return try await events(
+                base: base,
+                conversationId: conversationId,
+                sessionKey: sessionKey,
+                limit: limit,
+                since: since,
+                recent: false
+            )
         }
         guard let http = result.1 as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw APIError.invalidResponse
@@ -123,6 +137,20 @@ enum RuntimeClient {
         sessionKey: String,
         text: String
     ) async throws {
+        try await send(
+            base: base,
+            conversationId: conversationId,
+            sessionKey: sessionKey,
+            blocks: [["type": "text", "text": text]]
+        )
+    }
+
+    static func send(
+        base: URL,
+        conversationId: String,
+        sessionKey: String,
+        blocks: [[String: Any]]
+    ) async throws {
         guard let url = RuntimeURL.endpoint(
             base: base,
             "api/conversations/\(conversationId)/events"
@@ -131,19 +159,19 @@ enum RuntimeClient {
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.timeoutInterval = 20
+        request.timeoutInterval = blocks.count > 1 ? 60 : 20
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(sessionKey, forHTTPHeaderField: "X-Session-API-Key")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "role": "user",
-            "content": [["type": "text", "text": text]],
+            "content": blocks,
             "run": true
         ])
 
         let result: (Data, URLResponse)
         do {
-            result = try await URLSession.shared.data(for: request)
+            result = try await NetworkSession.shared.data(for: request)
         } catch {
             throw APIError.transport(error.localizedDescription)
         }

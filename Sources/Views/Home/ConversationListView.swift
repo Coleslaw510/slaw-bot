@@ -33,6 +33,8 @@ import UIKit
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 18) {
                         ConversationHeader(
+                            unread: store.unread,
+                            conversations: store.conversations,
                             reachable: store.isReachable,
                             host: hostLabel,
                             balanceTitle: balanceTitle,
@@ -130,7 +132,11 @@ import UIKit
         ConversationFeed(
             previews: store.previews,
             unread: store.unread,
+            activity: store.activity,
             query: query,
+            refreshError: store.conversations.isEmpty ? nil : store.lastError,
+            hasOlder: store.olderPageId != nil,
+            onLoadOlder: { Task { await store.loadOlder() } },
             active: active,
             past: past,
             isLoading: store.isLoading,

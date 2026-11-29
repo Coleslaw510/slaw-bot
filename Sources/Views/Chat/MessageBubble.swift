@@ -14,6 +14,9 @@ struct MessageBubble: View {
             }
 
             VStack(alignment: message.isUser ? .trailing : .leading, spacing: 5) {
+                if !message.thumbnails.isEmpty {
+                    thumbnailRow
+                }
                 Text(MarkdownStore.shared.attributed(for: message.text))
                     .font(.system(size: 15.5))
                     .foregroundStyle(message.isUser ? Color.white : Theme.textPrimary)
@@ -44,6 +47,20 @@ struct MessageBubble: View {
                 UIPasteboard.general.string = message.text
             } label: {
                 Label("Copy message", systemImage: "doc.on.doc")
+            }
+        }
+    }
+
+    private var thumbnailRow: some View {
+        HStack(spacing: 6) {
+            ForEach(Array(message.thumbnails.prefix(3).enumerated()), id: \.offset) { _, data in
+                if let image = UIImage(data: data) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 72, height: 72)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
             }
         }
     }
