@@ -1,0 +1,24 @@
+[Unit]
+Description=Slaw Bot talker (voice-assistant bridge to OpenHands)
+Documentation=https://github.com/Coleslaw510/slaw-bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=slawbot
+Group=slawbot
+WorkingDirectory=/opt/slawbot/talker
+EnvironmentFile=/etc/slawbot/talker.env
+ExecStart=/opt/slawbot/talker/venv/bin/uvicorn talker.app:app --host ${TALKER_HOST} --port ${TALKER_PORT}
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/slawbot/talker
+# The API keys live only in /etc/slawbot/talker.env (0600, owned by slawbot).
+
+[Install]
+WantedBy=multi-user.target

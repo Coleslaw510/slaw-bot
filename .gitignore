@@ -15,3 +15,11 @@ Payload/
 .DS_Store
 __pycache__/
 *.pyc
+
+# Python (talker service)
+.venv/
+.pytest_cache/
+talker.env
+*.sqlite3
+memory.md
+
