@@ -111,18 +111,10 @@ def create_app(config: Optional[Config] = None, services: Optional[dict] = None)
         active = store.active_tasks()
         views: list[TaskOut] = []
         for task in active:
-            conversation_id = task.get("conversation_id") or ""
-            if conversation_id:
-                try:
-                    conversation = await openhands.conversation(conversation_id)
-                except OpenHandsError:
-                    conversation = None
-                if conversation:
-                    note = describe_conversation(conversation)
-                    mapped = Brain._map_status(conversation)
-                    if mapped != task.get("status"):
-                        store.update_task(task["id"], status=mapped, last_note=note)
-                    task = {**task, "status": mapped}
+            try:
+                task = await state["brain"].refresh_task(task)
+            except OpenHandsError:
+                pass
             views.append(_task_view(task))
         return views
 

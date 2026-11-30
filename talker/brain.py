@@ -10,6 +10,7 @@ and no task is started, so a model quirk never loses the user's message.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from dataclasses import dataclass
@@ -74,6 +75,9 @@ def _extract_json(text: str) -> Optional[dict]:
         return None
 
 
+START_TASK_TIMEOUT_SECONDS = 15.0
+START_TASK_POLL_SECONDS = 0.25
+
 STATUS_WORDS = {
     "running": "working on it",
     "waiting_for_confirmation": "waiting for your confirmation",
@@ -113,6 +117,44 @@ class Brain:
         self.store = store
         self._memory_provider = memory_provider or (lambda: "")
 
+    async def _poll_start_task(self, start_task_id: str) -> Optional[dict]:
+        """Wait for OpenHands to attach an app conversation to its start task."""
+        deadline = asyncio.get_running_loop().time() + START_TASK_TIMEOUT_SECONDS
+        latest: Optional[dict] = None
+        while True:
+            latest = await self.openhands.start_task(start_task_id)
+            if latest and latest.get("app_conversation_id"):
+                return latest
+            if latest and latest.get("status") == "ERROR":
+                return latest
+            if asyncio.get_running_loop().time() >= deadline:
+                return latest
+            await asyncio.sleep(START_TASK_POLL_SECONDS)
+
+    async def refresh_task(self, task: dict) -> dict:
+        """Resolve a delayed start task and refresh its live conversation status."""
+        task = dict(task)
+        conversation_id = task.get("conversation_id") or ""
+        if not conversation_id and task.get("start_task_id"):
+            start = await self._poll_start_task(task["start_task_id"])
+            conversation_id = (start or {}).get("app_conversation_id") or ""
+            if conversation_id:
+                self.store.update_task(task["id"], conversation_id=conversation_id)
+                task["conversation_id"] = conversation_id
+            elif (start or {}).get("status") == "ERROR":
+                self.store.update_task(task["id"], status="failed")
+                task["status"] = "failed"
+        if conversation_id:
+            conversation = await self.openhands.conversation(conversation_id)
+            if conversation:
+                note = describe_conversation(conversation)
+                mapped = self._map_status(conversation)
+                if mapped != task.get("status") or note != task.get("last_note"):
+                    self.store.update_task(task["id"], status=mapped, last_note=note)
+                task["status"] = mapped
+                task["last_note"] = note
+        return task
+
     async def _task_lines(self, refresh: bool = False) -> list[str]:
         tasks = self.store.active_tasks() or []
         if not tasks:
@@ -122,15 +164,10 @@ class Brain:
         for task in tasks:
             title = task.get("title") or task.get("prompt", "")[:60]
             status = task.get("status", "unknown")
-            conversation_id = task.get("conversation_id") or ""
-            if refresh and conversation_id:
+            if refresh:
                 try:
-                    conversation = await self.openhands.conversation(conversation_id)
-                    if conversation:
-                        status = describe_conversation(conversation)
-                        mapped = self._map_status(conversation)
-                        if mapped != task.get("status"):
-                            self.store.update_task(task["id"], status=mapped)
+                    task = await self.refresh_task(task)
+                    status = task.get("status", status)
                 except OpenHandsError:
                     status = task.get("status", status)
             lines.append(f"- {title}: {status}")
@@ -156,6 +193,11 @@ class Brain:
         start = await self.openhands.create_conversation(title, prompt)
         conversation_id = start.get("app_conversation_id") or ""
         start_task_id = start.get("id") or ""
+        if not conversation_id and start_task_id and start.get("status") != "ERROR":
+            resolved = await self._poll_start_task(start_task_id)
+            conversation_id = (resolved or {}).get("app_conversation_id") or ""
+            if (resolved or {}).get("status") == "ERROR":
+                start = resolved or start
         status = "starting"
         if start.get("status") == "ERROR":
             status = "failed"

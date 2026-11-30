@@ -126,3 +126,32 @@ async def test_openhands_failure_does_not_start_task(tmp_config):
     assert result.task_started is False
     assert "could not start" in result.reply.lower()
     services["store"].close()
+
+@pytest.mark.asyncio
+async def test_task_start_polls_until_conversation_id_is_available(tmp_config):
+    start_task_calls = {"count": 0}
+    def start_task(request):
+        start_task_calls["count"] += 1
+        if start_task_calls["count"] == 1:
+            return httpx.Response(200, json=[{"id": "task-abc", "status": "WORKING"}])
+        return httpx.Response(
+            200,
+            json=[{"id": "task-abc", "status": "WORKING", "app_conversation_id": "conv-late"}],
+        )
+    services = make_services(
+        tmp_config,
+        {
+            ("POST", "/chat/completions"): _llm_reply(
+                {"reply": "On it.", "task": {"title": "Delayed", "prompt": "Do it."}}
+            ),
+            ("POST", "/api/v1/app-conversations"): lambda request: httpx.Response(
+                200, json={"id": "task-abc", "status": "WORKING"}
+            ),
+            ("GET", "/api/v1/app-conversations/start-tasks"): start_task,
+        },
+    )
+    result = await services["brain"].turn("do it")
+    assert result.conversation_id == "conv-late"
+    assert start_task_calls["count"] == 2
+    assert services["store"].recent_tasks()[0]["conversation_id"] == "conv-late"
+    services["store"].close()
