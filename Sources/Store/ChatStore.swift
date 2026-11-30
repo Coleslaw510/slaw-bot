@@ -37,6 +37,24 @@ final class ChatStore: ObservableObject {
     var lastEventTimestamp: Date?
     var statusAt = Date.distantPast
     var nextSequence = 1
+    /// Offset between this device's clock and the server's, learned from the
+    /// newest event timestamp. A just-sent message is stamped in server time so
+    /// it keeps its place above the reply even when the phone clock drifts.
+    var serverOffset: TimeInterval = 0
+    var newestServerTime = Date.distantPast
+
+    func noteServerTime(_ date: Date) {
+        guard date > newestServerTime else { return }
+        newestServerTime = date
+        // Only trust a timestamp that is close to now. Loading day-old history
+        // must not shift every new message by a day.
+        guard abs(date.timeIntervalSinceNow) < 120 else { return }
+        serverOffset = date.timeIntervalSinceNow
+    }
+
+    func serverNow() -> Date {
+        Date().addingTimeInterval(serverOffset)
+    }
 
     func takeSequence() -> Int {
         let value = nextSequence

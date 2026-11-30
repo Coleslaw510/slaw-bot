@@ -9,6 +9,9 @@ struct ConversationHeader: View {
     let balanceTitle: String
     let isBalanceLoading: Bool
     let onBalance: () -> Void
+    let deepinfraTitle: String
+    let isDeepInfraLoading: Bool
+    let onDeepInfra: () -> Void
     let onSettings: () -> Void
 
     private var unreadCount: Int { unread.unreadCount(in: conversations, previews: previews.entries) }
@@ -23,11 +26,18 @@ struct ConversationHeader: View {
                         .foregroundStyle(Theme.textPrimary)
                 }
                 Spacer()
-                DeepSeekChip(
-                    title: balanceTitle,
-                    isLoading: isBalanceLoading,
-                    action: onBalance
-                )
+                HStack(spacing: 8) {
+                    DeepSeekChip(
+                        title: balanceTitle,
+                        isLoading: isBalanceLoading,
+                        action: onBalance
+                    )
+                    DeepInfraChip(
+                        title: deepinfraTitle,
+                        isLoading: isDeepInfraLoading,
+                        action: onDeepInfra
+                    )
+                }
                 IconButton(systemName: "gearshape", action: onSettings)
             }
 

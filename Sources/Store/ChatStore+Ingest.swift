@@ -22,6 +22,7 @@ extension ChatStore {
                 if event.timestamp.timeIntervalSinceNow > -5 { noteSignal() }
                 continue
             }
+            if !event.isHidden { noteServerTime(event.timestamp) }
             if event.executionStatus != nil {
                 noteStatus(event.executionStatus, at: event.timestamp)
             }

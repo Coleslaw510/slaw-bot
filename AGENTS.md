@@ -106,6 +106,20 @@ them after any edit.
 - Buttons, cards and fields come from `CommonViews` (`SectionCard`,
   `SettingsField`, `IconButton`, `EmptyStateView`). Reuse them instead of
   adding bespoke styles.
+- Two balance chips sit in the home header: DeepSeek (real balance) and
+  DeepInfra (spend plus a manual starting balance, because DeepInfra has no
+  balance endpoint).
+
+## Chat ordering
+
+- The app server mirrors the user's `MessageEvent`, but the assistant reply
+  only arrives over the runtime socket. A sent message is stamped in server
+  time (`ChatStore.serverNow`) so it keeps its place above the reply even when
+  the phone clock drifts, and `ChatTimelineBuilder` drops a duplicate user line
+  that repeats within five seconds. Sorting uses the server timestamp first,
+  with arrival sequence only as a tiebreaker. If a message still lands below the
+  reply, the two echoes have different text — check `sameTurn` in
+  `ChatStore+Ingest`.
 
 ## Conventions
 

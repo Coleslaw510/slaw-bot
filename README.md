@@ -104,6 +104,9 @@ address. Allow it, or put both devices on the same VPN/Tailscale network.
 - DeepSeek balance in a menu at the top left of the home screen. Add a DeepSeek
   API key once and the app reads the balance from the official
   `GET /user/balance` endpoint; "Open usage" jumps to the web page for history.
+- DeepInfra balance next to it. DeepInfra has no balance endpoint, so the app
+  reads this month's spend from `GET /payment/usage` and subtracts it from a
+  starting balance you type in and update when you top up.
 
 ## Appearance and drafts
 
@@ -123,6 +126,18 @@ models, created at platform.deepseek.com under API keys; it is stored only in
 the iOS Keychain (`slawbot.deepseekKey`) and never sent to the OpenHands
 server. The web usage page still needs a browser login, so the app links to it
 instead of scraping it.
+
+## DeepInfra balance
+
+DeepInfra does not publish a balance endpoint. The balance menu reads spend from
+`GET https://api.deepinfra.com/payment/usage?from=current-2` with
+`Authorization: Bearer <key>`, which needs a key with the `billing:read` scope.
+It then subtracts this month's total from a starting balance stored in
+`UserDefaults` (`slawbot.deepinfraStartingBalance`), which the user edits
+whenever they top up. `GET /payment/checklist` is read as a bonus: when the key
+can see it and `stripe_balance` is non-zero, that real figure wins. The API key
+lives only in the Keychain (`slawbot.deepinfraKey`) and is sent only to
+`api.deepinfra.com`.
 
 ## Notifications (ntfy)
 

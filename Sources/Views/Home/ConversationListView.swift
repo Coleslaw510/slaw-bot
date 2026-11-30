@@ -13,7 +13,9 @@ import UIKit
     @State private var renameText = ""
     @State private var actionError: String?
     @StateObject private var deepseek = DeepSeekStore()
+    @StateObject private var deepinfra = DeepInfraStore()
     @State private var showBalance = false
+    @State private var showDeepInfra = false
 
     private var filtered: [Conversation] {
         guard !query.trimmed.isEmpty else { return store.conversations }
@@ -41,6 +43,9 @@ import UIKit
                             balanceTitle: balanceTitle,
                             isBalanceLoading: deepseek.isLoading,
                             onBalance: { showBalance = true },
+                            deepinfraTitle: deepinfraTitle,
+                            isDeepInfraLoading: deepinfra.isLoading,
+                            onDeepInfra: { showDeepInfra = true },
                             onSettings: { showSettings = true }
                         )
                         searchField
@@ -66,12 +71,16 @@ import UIKit
         .task { @MainActor in
             store.start()
             await deepseek.refreshIfNeeded()
+            await deepinfra.refreshIfNeeded()
         }
         .sheet(isPresented: $showSettings) {
             SettingsView().environmentObject(store)
         }
         .sheet(isPresented: $showBalance) {
             DeepSeekBalanceSheet().environmentObject(deepseek)
+        }
+        .sheet(isPresented: $showDeepInfra) {
+            DeepInfraBalanceSheet().environmentObject(deepinfra)
         }
         .sheet(isPresented: $showNew) {
             NewConversationView { conversation in
@@ -178,7 +187,12 @@ import UIKit
     }
 
     private var balanceTitle: String {
-        guard deepseek.hasKey, let headline = deepseek.headline else { return "DeepSeek balance" }
+        guard deepseek.hasKey, let headline = deepseek.headline else { return "DeepSeek" }
+        return headline
+    }
+
+    private var deepinfraTitle: String {
+        guard deepinfra.hasKey, let headline = deepinfra.headline else { return "DeepInfra" }
         return headline
     }
 

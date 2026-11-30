@@ -12,7 +12,7 @@ extension ChatStore {
             id: "pending-\(UUID().uuidString)",
             role: "user",
             text: display,
-            timestamp: Date(),
+            timestamp: serverNow(),
             isPending: true,
             sequence: takeSequence()
         )
