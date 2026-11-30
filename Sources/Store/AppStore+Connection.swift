@@ -28,9 +28,13 @@ extension AppStore {
 
 extension AppStore {
     private var talkerClient: APIClient? {
-        guard var components = client?.baseURL else { return nil }
+        guard let base = client?.baseURL,
+              var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
+            return nil
+        }
         components.port = 8010
-        return APIClient(baseURLString: components.absoluteString, token: "")
+        guard let talkerURL = components.url else { return nil }
+        return APIClient(baseURLString: talkerURL.absoluteString, token: "")
     }
 
     func loadMemory() async {
