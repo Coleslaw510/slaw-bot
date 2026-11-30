@@ -27,8 +27,14 @@ extension AppStore {
 
 
 extension AppStore {
+    private var talkerClient: APIClient? {
+        guard var components = client?.baseURL else { return nil }
+        components.port = 8010
+        return APIClient(baseURLString: components.absoluteString, token: "")
+    }
+
     func loadMemory() async {
-        guard let client else { return }
+        guard let client = talkerClient else { return }
         do {
             memoryContent = try await client.loadMemory().content
         } catch {
@@ -37,7 +43,7 @@ extension AppStore {
     }
 
     func saveMemory(_ content: String) async throws {
-        guard let client else { throw APIError.badURL }
+        guard let client = talkerClient else { throw APIError.badURL }
         memoryContent = try await client.saveMemory(content: content).content
     }
 }
