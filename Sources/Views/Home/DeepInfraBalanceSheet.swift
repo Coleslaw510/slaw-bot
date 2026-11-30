@@ -58,11 +58,14 @@ struct DeepInfraBalanceSheet: View {
                     ErrorBanner(message: error, retryTitle: "Retry") {
                         Task { await store.refresh() }
                     }
+                    // Still show what the manual balance can tell the user.
+                    fallbackBalance(spend: nil)
                 } else if let usage = store.usage {
                     if usage.current == nil {
                         Text("No usage returned for this account yet.")
                             .font(.system(size: 12.5))
                             .foregroundStyle(Theme.textSecondary)
+                        fallbackBalance(spend: nil)
                     } else {
                         headline(usage)
                         if !usage.topItems.isEmpty {
@@ -104,6 +107,29 @@ struct DeepInfraBalanceSheet: View {
                         Task { await store.refresh() }
                     }
                 }
+            }
+        }
+    }
+
+    /// Shown when usage could not be read: the starting balance is still the
+    /// best number the user has, so display it plainly rather than a blank card.
+    @ViewBuilder
+    private func fallbackBalance(spend: Double?) -> some View {
+        if let starting = store.startingBalance {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("STARTING BALANCE")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .tracking(0.7)
+                        .foregroundStyle(Theme.textTertiary)
+                    Text(spend.map { "\(DeepInfraStore.money($0)) used so far" } ?? "Usage not available")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                Spacer()
+                Text(DeepInfraStore.money(starting - (spend ?? 0)))
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(Theme.textPrimary)
             }
         }
     }
