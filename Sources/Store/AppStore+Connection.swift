@@ -24,3 +24,20 @@ extension AppStore {
         await loadSettings()
     }
 }
+
+
+extension AppStore {
+    func loadMemory() async {
+        guard let client else { return }
+        do {
+            memoryContent = try await client.loadMemory().content
+        } catch {
+            if lastError == nil { lastError = error.localizedDescription }
+        }
+    }
+
+    func saveMemory(_ content: String) async throws {
+        guard let client else { throw APIError.badURL }
+        memoryContent = try await client.saveMemory(content: content).content
+    }
+}

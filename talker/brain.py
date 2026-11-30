@@ -111,11 +111,13 @@ class Brain:
         openhands: OpenHands,
         store: Store,
         memory_provider=None,
+        memory_writer=None,
     ) -> None:
         self.llm = llm
         self.openhands = openhands
         self.store = store
         self._memory_provider = memory_provider or (lambda: "")
+        self._memory_writer = memory_writer
 
     async def _poll_start_task(self, start_task_id: str) -> Optional[dict]:
         """Wait for OpenHands to attach an app conversation to its start task."""
@@ -214,6 +216,8 @@ class Brain:
         user_text = (user_text or "").strip()
         if not user_text:
             return TurnResult(reply="I did not catch that.")
+        if self._memory_writer is not None:
+            self._memory_writer.capture(user_text)
 
         task_lines = await self._task_lines(refresh=True)
         system = SYSTEM_PROMPT.format(

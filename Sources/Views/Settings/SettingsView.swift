@@ -13,6 +13,8 @@ struct SettingsView: View {
     @State private var didLoad = false
     @State private var isSavingConnection = false
     @State private var isSavingModel = false
+    @State private var isSavingMemory = false
+    @State private var memoryDraft = ""
     @State private var status: String?
     @State private var statusIsSuccess = false
     @State private var showModelPicker = false
@@ -33,6 +35,7 @@ struct SettingsView: View {
                         AppearanceCard(mode: $store.appearance)
 
                         NotifyCard(notify: store.notify)
+                        MemoryCard(content: $memoryDraft, isSaving: isSavingMemory, onSave: saveMemory)
 
                         ConnectionSettingsCard(
                             serverURL: $serverDraft,
@@ -140,6 +143,8 @@ struct SettingsView: View {
             runtimeDraft = store.runtimeOverride
         }
         await store.loadSettings()
+        await store.loadMemory()
+        memoryDraft = store.memoryContent
         _ = await store.loadSecrets()
         syncModel(force: false)
     }
@@ -176,6 +181,21 @@ struct SettingsView: View {
         saveConnection()
     }
 
+    private func saveMemory() {
+        isSavingMemory = true
+        status = nil
+        Task {
+            do {
+                try await store.saveMemory(memoryDraft)
+                statusIsSuccess = true
+                status = "Memory saved."
+            } catch {
+                statusIsSuccess = false
+                status = error.localizedDescription
+            }
+            isSavingMemory = false
+        }
+    }
     private func saveModel() {
         isSavingModel = true
         status = nil

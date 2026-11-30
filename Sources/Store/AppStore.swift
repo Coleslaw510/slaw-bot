@@ -28,6 +28,7 @@ final class AppStore: ObservableObject {
     @Published var isReachable = false
     @Published var lastError: String?
     @Published var settings: ServerSettingsResponse?
+    @Published var memoryContent = ""
     @Published var profiles: [LLMProfile] = []
     @Published var activeProfile: String?
     @Published var secrets: [SecretItem] = []

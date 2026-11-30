@@ -3,7 +3,7 @@
 A small service that sits between the Slaw Bot app and OpenHands. It chats
 briefly, decides when real work is needed, starts an OpenHands task in the
 background, and answers "how's that going?". Stage 1 covers chat and tasks;
-memory, talk mode and check-ins come in later stages.
+memory is included in Stage 2; talk mode and check-ins come in later stages.
 
 ## What Stage 1 does
 
@@ -12,7 +12,10 @@ memory, talk mode and check-ins come in later stages.
   conversation, and replies "on it" without waiting.
 - `GET /tasks` — running and recent tasks with a plain-English status.
 - `GET /health` — version, model, and whether the DeepInfra key is set.
+- `GET /memory` / `PUT /memory` — read or replace the human-editable Markdown memory.
 - `GET /` — a small browser chat page for a quick test on the phone.
+
+When the user explicitly says “remember that …” or gives a correction, the talker appends a fact to `memory.md`; every chat and task prompt receives the current memory. The iOS Settings screen can edit and save the Markdown directly.
 
 The conversational model is DeepInfra's OpenAI-compatible endpoint. The talker
 asks it for one small JSON object so a single call both answers and decides.

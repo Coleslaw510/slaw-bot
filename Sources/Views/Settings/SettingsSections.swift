@@ -167,6 +167,36 @@ struct ModelSettingsCard: View {
     }
 }
 
+
+struct MemoryCard: View {
+    @Binding var content: String
+    let isSaving: Bool
+    let onSave: () -> Void
+    var body: some View {
+        SectionCard(title: "Memory", subtitle: "Facts Slaw should remember about you.") {
+            VStack(alignment: .leading, spacing: 10) {
+                TextEditor(text: $content)
+                    .font(.system(size: 13.5, design: .monospaced))
+                    .foregroundStyle(Theme.textPrimary)
+                    .scrollContentBackground(.hidden)
+                    .frame(minHeight: 150)
+                    .padding(8)
+                    .glassField(radius: 14)
+                Text("Say ‘remember that…’ in chat or edit this Markdown directly.")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Theme.textTertiary)
+                SettingsActionButton(
+                    title: "Save memory",
+                    systemImage: "brain",
+                    prominent: true,
+                    isLoading: isSaving,
+                    action: onSave
+                )
+            }
+        }
+    }
+}
+
 struct SecretsLinkCard: View {
     let count: Int
 

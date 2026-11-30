@@ -101,6 +101,15 @@ def test_tasks_endpoint_refreshes_status(tmp_config):
         assert tasks[0]["conversation_id"] == "conv1"
 
 
+
+def test_memory_roundtrip(tmp_config):
+    services = make_services(tmp_config, {})
+    with _client(services) as client:
+        assert client.get("/memory").json() == {"content": ""}
+        response = client.put("/memory", json={"content": "# Slaw Bot memory\n- Cole prefers concise replies."})
+        assert response.json()["content"].endswith("concise replies.")
+        assert client.get("/memory").json()["content"].startswith("# Slaw Bot memory")
+
 def test_index_page_served(tmp_config):
     services = make_services(tmp_config, {})
     with _client(services) as client:

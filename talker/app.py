@@ -14,6 +14,7 @@ from . import __version__
 from .brain import Brain, describe_conversation
 from .config import Config, load
 from .llm import DeepInfra
+from .memory import MemoryStore
 from .openhands import OpenHands, OpenHandsError
 from .store import Store
 
@@ -24,6 +25,10 @@ class ChatIn(BaseModel):
     message: str
 
 
+class MemoryIn(BaseModel):
+    content: str
+class MemoryOut(BaseModel):
+    content: str
 class ChatOut(BaseModel):
     reply: str
     task_started: bool = False
@@ -53,10 +58,11 @@ def build_services(config: Config) -> dict:
     """Construct the long-lived objects. Tests can call this with fakes."""
     config.ensure_dirs()
     store = Store(config.db_path)
+    memory = MemoryStore(config.memory_path)
     llm = DeepInfra(config.deepinfra_api_key, config.deepinfra_base_url, config.chat_model)
     openhands = OpenHands(config.openhands_url, config.openhands_token)
-    brain = Brain(llm, openhands, store)
-    return {"config": config, "store": store, "llm": llm, "openhands": openhands, "brain": brain}
+    brain = Brain(llm, openhands, store, memory_provider=memory.read, memory_writer=memory)
+    return {"config": config, "store": store, "memory": memory, "llm": llm, "openhands": openhands, "brain": brain}
 
 
 def create_app(config: Optional[Config] = None, services: Optional[dict] = None) -> FastAPI:
@@ -91,6 +97,14 @@ def create_app(config: Optional[Config] = None, services: Optional[dict] = None)
             "openhands_url": cfg.openhands_url,
             "deepinfra_key_set": bool(cfg.deepinfra_api_key),
         }
+
+    @app.get("/memory", response_model=MemoryOut)
+    async def memory(request: Request) -> MemoryOut:
+        return MemoryOut(content=svc(request)["memory"].read())
+
+    @app.put("/memory", response_model=MemoryOut)
+    async def update_memory(body: MemoryIn, request: Request) -> MemoryOut:
+        return MemoryOut(content=svc(request)["memory"].write(body.content))
 
     @app.post("/chat", response_model=ChatOut)
     async def chat(body: ChatIn, request: Request) -> ChatOut:

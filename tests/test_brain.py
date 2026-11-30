@@ -81,6 +81,17 @@ async def test_task_decision_starts_conversation(tmp_config):
     services["store"].close()
 
 
+
+@pytest.mark.asyncio
+async def test_explicit_memory_request_is_captured(tmp_config):
+    services = make_services(
+        tmp_config,
+        {("POST", "/chat/completions"): _llm_reply({"reply": "Got it.", "task": None})},
+    )
+    await services["brain"].turn("remember that I prefer short answers")
+    assert "I prefer short answers." in services["memory"].read()
+    services["store"].close()
+
 @pytest.mark.asyncio
 async def test_non_json_reply_is_used_verbatim(tmp_config):
     def handler(request):

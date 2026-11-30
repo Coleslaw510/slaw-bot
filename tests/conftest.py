@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from talker.brain import Brain  # noqa: E402
 from talker.config import Config  # noqa: E402
 from talker.llm import DeepInfra  # noqa: E402
+from talker.memory import MemoryStore  # noqa: E402
 from talker.openhands import OpenHands  # noqa: E402
 from talker.store import Store  # noqa: E402
 
@@ -67,10 +68,12 @@ def make_services(tmp_config, routes):
     )
     openhands = OpenHands(tmp_config.openhands_url, "", client=client)
     store = Store(tmp_config.db_path)
-    brain = Brain(llm, openhands, store)
+    memory = MemoryStore(tmp_config.memory_path)
+    brain = Brain(llm, openhands, store, memory_provider=memory.read, memory_writer=memory)
     services = {
         "config": tmp_config,
         "store": store,
+        "memory": memory,
         "llm": llm,
         "openhands": openhands,
         "brain": brain,
