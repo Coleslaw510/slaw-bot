@@ -16,6 +16,10 @@ import UIKit
     @State var showModelSheet = false
     @State var profileName: String?
     @State var voice = VoiceSession()
+    /// Built only when a call starts, so opening a chat never allocates a
+    /// synthesizer or a CallKit provider.
+    @State var call: CallSession?
+    @State var showCall = false
 
     init(conversation: Conversation) {
         _chat = StateObject(wrappedValue: ChatStore(conversation: conversation))
@@ -46,6 +50,9 @@ import UIKit
                     ModelChip(model: currentModel)
                 }
                 .buttonStyle(PressableStyle())
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                callButton
             }
             ToolbarItem(placement: .topBarTrailing) {
                 menu
@@ -94,6 +101,7 @@ import UIKit
             markCurrentRead()
             if app.openChatId == chat.conversation.id { app.openChatId = nil }
             voice.cancel()
+            releaseCall()
             chat.stop()
         }
         .onChange(of: draft) { _, value in
@@ -116,7 +124,22 @@ import UIKit
             guard value != nil else { return }
             recoverUnsentVoice()
         }
+        .onChange(of: call?.unsentTranscript) { _, value in
+            guard value != nil else { return }
+            recoverUnsentCall()
+        }
+        .onChange(of: showCall) { _, shown in
+            // Leaving call mode hands any unsent words back to the composer.
+            if !shown { recoverUnsentCall() }
+        }
         .onChange(of: scenePhase) { _, phase in
+            // A call cannot survive the app leaving the foreground, or the
+            // system call UI would stay up with no one behind it.
+            if phase == .background, call?.state.isActive == true {
+                // End and close together, so the call screen cannot linger.
+                endCall()
+                showCall = false
+            }
             // A system permission alert or a call interrupts the touch gesture
             // without an `onEnded`, so the finger state can be stale. When the
             // permission prompt returns, finish the turn (or drop a stray one).
@@ -125,6 +148,13 @@ import UIKit
                 Task { await voice.finishListening() }
             } else {
                 voice.pressCancelled()
+            }
+        }
+        .fullScreenCover(isPresented: $showCall) {
+            if let call {
+                CallView(session: call, onClose: closeCall) {
+                    openSettings()
+                }
             }
         }
         .sheet(isPresented: $showModelSheet) {

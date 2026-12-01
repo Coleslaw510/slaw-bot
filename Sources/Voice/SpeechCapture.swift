@@ -2,44 +2,65 @@ import AVFoundation
 import Speech
 
 /// Microphone capture plus Apple's speech recognizer. Audio stays in memory and
-/// goes to Apple's on-device recognizer when the device supports it; nothing is
-/// uploaded to the Slaw Bot VM.
+/// goes to Apple's on-device recognizer when supported; nothing is uploaded to
+/// the Slaw Bot VM. Call-mode mute and session observers live in
+/// `SpeechCapture+Session.swift`.
 @MainActor
 final class SpeechCapture {
-    /// Live text while the user speaks. Called on the main actor.
     var onTranscript: (@MainActor (String) -> Void)?
-    /// A phone call or Siri took the microphone. The session leaves the
-    /// listening state; the transcript so far is kept.
+    /// The recognizer's final text for this turn. Call mode treats it as one
+    /// end-of-utterance signal; push-to-talk keeps using `stop()`.
+    var onFinalTranscript: (@MainActor (String) -> Void)?
+    /// A phone call, Siri or a lost route took the microphone.
     var onInterrupted: (@MainActor () -> Void)?
+    /// Headphones or Bluetooth changed the route. Call mode restarts capture on
+    /// the new route instead of dropping the call.
+    var onRouteChanged: (@MainActor () -> Void)?
 
     private let recognizer = SFSpeechRecognizer(locale: Locale.current)
-    private var engine: AVAudioEngine?
-    private var request: SFSpeechAudioBufferRecognitionRequest?
-    private var task: SFSpeechRecognitionTask?
-    private var waiter: CheckedContinuation<String, Never>?
-    private var timeout: Task<Void, Never>?
-    private var finalText: String?
-    private var lastPartial = ""
-    private var recording = false
-    private var interruptionObserver: NSObjectProtocol?
+    var engine: AVAudioEngine?
+    var request: SFSpeechAudioBufferRecognitionRequest?
+    var task: SFSpeechRecognitionTask?
+    var interruptionObserver: NSObjectProtocol?
+    var routeObserver: NSObjectProtocol?
+    var waiter: CheckedContinuation<String, Never>?
+    var timeout: Task<Void, Never>?
+    var finalText: String?
+    var lastPartial = ""
+    var recording = false
+    /// CallKit owns the session in call mode.
+    var ownsSession = true
+    var tapInstalled = false
+    /// Format the tap was installed with, reused after an unmute.
+    var tapFormat: AVAudioFormat?
+    var muted = false
+    var callModeCapture = false
 
     var isRecording: Bool { recording }
+    var isMuted: Bool { muted }
 
     // MARK: - Lifecycle
 
-    func start() throws {
+    /// `callMode` leaves the category to CallKit.
+    func start(callMode: Bool = false) throws {
         guard !recording else { return }
+        // Ownership is set before the teardown, so call mode never
+        // deactivates the session CallKit just activated.
+        ownsSession = !callMode
+        callModeCapture = callMode
         tearDown(cancelTask: true)
         guard let recognizer, recognizer.isAvailable else {
             throw VoiceError.recognizerUnavailable
         }
 
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: [])
-            try session.setActive(true, options: [])
-        } catch {
-            throw VoiceError.audioSession(error.localizedDescription)
+        if !callMode {
+            do {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.record, mode: .measurement, options: [])
+                try session.setActive(true, options: [])
+            } catch {
+                throw VoiceError.audioSession(error.localizedDescription)
+            }
         }
 
         let engine = AVAudioEngine()
@@ -61,6 +82,8 @@ final class SpeechCapture {
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             request.append(buffer)
         }
+        tapInstalled = true
+        self.tapFormat = format
 
         finalText = nil
         lastPartial = ""
@@ -75,9 +98,10 @@ final class SpeechCapture {
 
         engine.prepare()
         do {
-            try engine.start()
+            if !engine.isRunning { try engine.start() }
         } catch {
             input.removeTap(onBus: 0)
+            tapInstalled = false
             task?.cancel()
             task = nil
             deactivateSession()
@@ -88,11 +112,10 @@ final class SpeechCapture {
         self.request = request
         recording = true
         observeInterruption()
+        observeRouteChange()
     }
 
-    /// Ends capture and waits briefly for the final transcript. The recognizer
-    /// keeps its task and its audio session so it can deliver that last result;
-    /// a timeout or a cancel tears both down instead.
+    /// Ends capture and waits for the final transcript.
     func stop() async -> String {
         guard recording else { return bestText }
         recording = false
@@ -103,8 +126,7 @@ final class SpeechCapture {
         }
 
         return await withCheckedContinuation { continuation in
-            // A previous waiter can only exist after a timeout that has not
-            // fired yet. Resolve it first so no continuation is ever lost.
+            // Resolve any stale waiter first so no continuation is lost.
             deliver()
             waiter = continuation
             timeout = Task { [weak self] in
@@ -114,7 +136,15 @@ final class SpeechCapture {
         }
     }
 
-    /// Drops the current capture without waiting for a transcript.
+    /// Stops the mic for this turn but keeps the recognizer for the last
+    /// result. Used between call turns.
+    func endTurn() {
+        guard recording else { return }
+        recording = false
+        endCapture()
+    }
+
+    /// Drops the capture without waiting.
     func cancel() {
         recording = false
         tearDown(cancelTask: true)
@@ -125,28 +155,37 @@ final class SpeechCapture {
 
     // MARK: - Internals
 
-    private var bestText: String {
+    /// What the recognizer produced so far.
+    var bestText: String {
         if let finalText, !finalText.isEmpty { return finalText }
         return lastPartial
     }
 
-    /// Stops the microphone but leaves the recognizer and the audio session
-    /// running for the final result.
-    private func endCapture() {
+    /// Stops the mic and moves on to the final result.
+    func endCapture() {
         stopEngine()
         request?.endAudio()
         request = nil
         stopObservingInterruption()
     }
 
-    private func stopEngine() {
+    func stopEngine() {
         guard let engine else { return }
-        engine.inputNode.removeTap(onBus: 0)
+        removeTap()
         engine.stop()
         self.engine = nil
+        tapFormat = nil
     }
 
-    private func tearDown(cancelTask: Bool) {
+    /// Removes the tap once; `removeTap` without a tap is not a safe no-op.
+    func removeTap() {
+        guard tapInstalled, let engine else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        tapInstalled = false
+    }
+
+    func tearDown(cancelTask: Bool) {
+        muted = false
         stopEngine()
         request?.endAudio()
         request = nil
@@ -159,13 +198,14 @@ final class SpeechCapture {
     }
 
     /// Clears the recognizer once its last result is in and releases audio.
-    private func finished() {
+    func finished() {
         task?.cancel()
         task = nil
         deactivateSession()
     }
 
-    private func deactivateSession() {
+    func deactivateSession() {
+        guard ownsSession else { return }
         do {
             try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         } catch {
@@ -173,71 +213,12 @@ final class SpeechCapture {
         }
     }
 
-    private func handle(text: String?, isFinal: Bool, failed: Bool) {
-        if let text, !text.isEmpty {
-            lastPartial = text
-            onTranscript?(text)
-        }
-        guard isFinal || failed else { return }
-        finalText = lastPartial
-        let stoppedWhileHeld = recording
-        if stoppedWhileHeld {
-            // The recognizer gave up while the button was still held (for
-            // example, no speech was detected). Stop the microphone too, or it
-            // keeps the session active behind a state that is no longer live.
-            recording = false
-            stopEngine()
-            request?.endAudio()
-            request = nil
-            stopObservingInterruption()
-        }
-        finished()
-        deliver()
-        if stoppedWhileHeld, failed {
-            // Let the session leave `.listening`; it keeps the transcript so far.
-            onInterrupted?()
-        }
-    }
-
-    /// The final result never arrived. Use what was heard so far and release
-    /// the recognizer and audio session.
-    private func timeoutFired() {
-        timeout = nil
-        finished()
-        deliver()
-    }
-
     /// Resolves the pending `stop()` exactly once.
-    private func deliver() {
+    func deliver() {
         timeout?.cancel()
         timeout = nil
         guard let waiter else { return }
         self.waiter = nil
         waiter.resume(returning: bestText)
-    }
-
-    private func observeInterruption() {
-        stopObservingInterruption()
-        interruptionObserver = NotificationCenter.default.addObserver(
-            forName: AVAudioSession.interruptionNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] note in
-            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                  AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
-            Task { @MainActor [weak self] in
-                guard let self, self.recording else { return }
-                self.recording = false
-                self.tearDown(cancelTask: true)
-                self.deliver()
-                self.onInterrupted?()
-            }
-        }
-    }
-
-    private func stopObservingInterruption() {
-        guard let interruptionObserver else { return }
-        NotificationCenter.default.removeObserver(interruptionObserver)
-        self.interruptionObserver = nil
     }
 }

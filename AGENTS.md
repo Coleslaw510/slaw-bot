@@ -104,6 +104,58 @@ before theorising.
   leaves the text field usable. A failed talker send moves the transcript into
   the draft (`VoiceSession.takeUnsentTranscript`) instead of losing it.
 
+## Voice selection
+
+- `VoicePreference` stores only the identifier under `slawbot.voiceIdentifier`.
+  The voice is looked up again on every launch, so a removed voice falls back to
+  the default `en-US` voice instead of leaving the app silent.
+- `AppleVoiceCatalog` is the only file that touches `AVSpeechSynthesisVoice`.
+  `VoiceCatalog` holds the rules (sorting, dedupe, Siri match, Personal Voice
+  exclusion) so they are testable on Linux.
+- Siri voices are matched by identifier or name, never by one fixed spelling;
+  `siriVoice3` falls back to the third English Siri voice when iOS does not
+  number them. A device with no Siri voice simply shows no Siri row.
+  `VoiceCatalog.pickerGroups` puts an installed Siri Voice 3 in its own leading
+  section and removes it from the language list, so no voice appears twice.
+- `VoiceCatalog.choice` has three cases: `selected`, `fallbackDefault` and
+  `unset`. An unset preference keeps the old locale-based default; a saved but
+  missing voice falls back to the standard `en-US` voice.
+- `AppleSpeechSpeaker.preference` is resolved per utterance, so a Settings
+  change applies to the next reply without recreating the synthesizer.
+
+## Call mode (CallKit)
+
+- `Sources/Call/` holds the call: `CallStateMachine` (pure state),
+  `CallCoordinator` (listen → send → speak loop), `CallCoordinator+Turn`,
+  `UtteranceGate` (end of speech), `BargeInDetector` (interrupting Slaw),
+  `CallAudioPlan`/`CallAudioSession` (session rules), `CallKitController`
+  (`CXProvider`/`CXCallController`) and `CallSession` (SwiftUI handle).
+- This is an in-app VoIP-style call, not a cellular call. It dials nothing; the
+  handle is the generic label "Slaw Bot". Answers still come from the talker
+  `/chat` endpoint, so there is no second chat protocol.
+- CallKit owns `AVAudioSession` activation. `CallAudioSession.activateForCall`
+  sets `.playAndRecord`/`.voiceChat` only; capture starts from `didActivate`,
+  and `restoreAfterCall` puts the previous category back. `activateForCall` is
+  skipped unless the call is still `.connecting`, so a second activation after
+  a route change cannot restart a reply. `restoreAfterCall` does nothing when no
+  call category was ever applied.
+- End of utterance needs one of three signals: the recognizer's final result, a
+  partial stable for 0.45 s, or 0.9 s of silence. `UtteranceGate` picks one, so
+  the same words are never sent twice; the state machine also drops a repeat
+  inside five seconds.
+- While Slaw speaks, capture stays open only to hear a barge-in. The echo of
+  the reply is dropped by `UtteranceGate.isEcho` and `BargeInDetector`, so the
+  app never answers itself.
+- Mute removes the audio tap but keeps the call and recognizer alive; unmute
+  installs a fresh tap. Unmuting during `.thinking` does not open the mic.
+- `CallKitController.abandon` reports an end only for a call CallKit knows
+  about. A permission denial ends before the call exists.
+- The chat screen ends the call on background, on `onDisappear`, and when the
+  chat closes, so no stale system call is left.
+- A CallKit end with no reason from the app is reported as `.systemEnded`, not
+  as a user hang-up. CallKit start timeouts only fail a call that has not
+  activated yet, so a slow hang-up cannot show a bogus failure.
+
 ## Notifications (ntfy)
 
 `tools/ntfy_watch.py` polls `app-conversations/search` and pushes completion and

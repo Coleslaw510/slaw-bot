@@ -19,10 +19,23 @@ protocol VoiceSpeaking: AnyObject {
 final class AppleSpeechSpeaker: NSObject, VoiceSpeaking, AVSpeechSynthesizerDelegate {
     var onFinish: (() -> Void)?
 
+    /// The voice chosen in Settings. It is resolved by identifier for every
+    /// utterance, so a voice removed by an iOS update falls back instead of
+    /// leaving the app silent.
+    var preference = VoicePreference()
+
+    /// Call mode owns `AVAudioSession`; CallKit activates it, so the speaker
+    /// must not reconfigure the category behind CallKit's back.
+    var managesAudioSession = true
+
     private let synthesizer = AVSpeechSynthesizer()
     /// True while a reply the user still cares about is playing.
     private var active = false
     private var fallback: Task<Void, Never>?
+
+    /// True while audio is playing, so call mode can decide whether a user
+    /// gesture should barge in.
+    var isSpeaking: Bool { synthesizer.isSpeaking }
 
     override init() {
         super.init()
@@ -30,6 +43,12 @@ final class AppleSpeechSpeaker: NSObject, VoiceSpeaking, AVSpeechSynthesizerDele
     }
 
     func speak(_ text: String) {
+        speak(text, voice: nil)
+    }
+
+    /// Speaks with an explicit voice. The Settings preview uses this so the
+    /// user hears the pick even while a conversation is idle.
+    func speak(_ text: String, voice: AVSpeechSynthesisVoice?) {
         let body = text.trimmed
         guard !body.isEmpty else {
             finish()
@@ -37,13 +56,12 @@ final class AppleSpeechSpeaker: NSObject, VoiceSpeaking, AVSpeechSynthesizerDele
         }
         stop()
         active = true
-        activatePlaybackSession()
+        if managesAudioSession {
+            activatePlaybackSession()
+        }
 
         let utterance = AVSpeechUtterance(string: body)
-        // `Locale.current.identifier` uses an underscore ("en_US"); the voice
-        // API wants a BCP-47 code ("en-US"). A nil voice just means the
-        // system default, which is fine.
-        utterance.voice = AVSpeechSynthesisVoice(language: Self.voiceLanguage)
+        utterance.voice = voice ?? AppleVoiceCatalog.voice(for: preference)
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
         utterance.pitchMultiplier = 1
         utterance.postUtteranceDelay = 0
@@ -75,11 +93,6 @@ final class AppleSpeechSpeaker: NSObject, VoiceSpeaking, AVSpeechSynthesizerDele
         fallback?.cancel()
         fallback = nil
         onFinish?()
-    }
-
-    /// The speech API wants "en-US"; `Locale.identifier` gives "en_US".
-    private static var voiceLanguage: String {
-        Locale.current.identifier.replacingOccurrences(of: "_", with: "-")
     }
 
     private func activatePlaybackSession() {
