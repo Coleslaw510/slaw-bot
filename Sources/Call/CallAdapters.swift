@@ -36,7 +36,10 @@ final class CallSpeechListener: CallListening {
     private let capture: SpeechCapture
     private var wantsCapture = false
 
-    init(capture: SpeechCapture = SpeechCapture()) {
+    /// The default argument cannot build a main-actor type, so the capture is
+    /// made inside the initializer.
+    init(capture: SpeechCapture? = nil) {
+        let capture = capture ?? SpeechCapture()
         self.capture = capture
         capture.onTranscript = { [weak self] text in self?.onTranscript?(text) }
         capture.onFinalTranscript = { [weak self] text in
@@ -81,7 +84,8 @@ final class CallSpeechSpeaker: CallSpeaking {
     private let speaker: AppleSpeechSpeaker
     private var onFinish: (() -> Void)?
 
-    init(speaker: AppleSpeechSpeaker = AppleSpeechSpeaker()) {
+    init(speaker: AppleSpeechSpeaker? = nil) {
+        let speaker = speaker ?? AppleSpeechSpeaker()
         self.speaker = speaker
         speaker.managesAudioSession = false
         speaker.onFinish = { [weak self] in

@@ -48,12 +48,11 @@ final class CallAudioSession: CallAudioSessioning {
     func restoreAfterCall() {
         guard configured else { return }
         configured = false
-        guard let category = AVAudioSession.Category(rawValue: previous.category),
-              let mode = AVAudioSession.Mode(rawValue: previous.mode)
-        else {
-            try? session.setCategory(.soloAmbient, mode: .default, options: [])
-            return
-        }
+        // `Category` and `Mode` are string-backed and their initializers are
+        // not failable, so an unknown value simply does nothing useful. The
+        // stored pair always came from the live session.
+        let category = AVAudioSession.Category(rawValue: previous.category)
+        let mode = AVAudioSession.Mode(rawValue: previous.mode)
         // No options: the record category rejects mixing, and the next capture
         // or playback call sets its own options anyway.
         try? session.setCategory(category, mode: mode, options: [])
@@ -63,6 +62,8 @@ final class CallAudioSession: CallAudioSessioning {
     /// headset the system keeps the headset route.
     func preferSpeaker(_ speaker: Bool) {
         guard !hasExternalRoute else { return }
-        try? session.overrideOutputAudioPort(speaker ? .builtInSpeaker : .builtInReceiver)
+        // `.speaker` routes to the loudspeaker; `.none` hands the choice back
+        // to the system, which picks the receiver for a voice call.
+        try? session.overrideOutputAudioPort(speaker ? .speaker : .none)
     }
 }

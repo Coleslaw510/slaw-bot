@@ -22,9 +22,9 @@ enum AppleVoiceCatalog {
     static func voice(for preference: VoicePreference = VoicePreference()) -> AVSpeechSynthesisVoice? {
         switch VoiceCatalog.choice(savedIdentifier: preference.savedIdentifier, in: installed()) {
         case .selected(let option):
-            return AVSpeechSynthesisVoice(identifier: option.id) ?? defaultVoice(.usEnglish)
+            return AVSpeechSynthesisVoice(identifier: option.id) ?? defaultVoice(VoiceOption.usEnglish)
         case .fallbackDefault:
-            return defaultVoice(.usEnglish)
+            return defaultVoice(VoiceOption.usEnglish)
         case .unset:
             return defaultVoice(VoicePreference.defaultLanguage())
         }

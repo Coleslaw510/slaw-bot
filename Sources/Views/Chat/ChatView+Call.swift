@@ -63,3 +63,42 @@ extension ChatView {
         UIApplication.shared.open(url)
     }
 }
+
+/// Everything call mode adds to the chat screen: the full-screen cover, the
+/// background teardown and the unsent-transcript recovery. It lives in its own
+/// modifier because attaching it inline made `ChatView.body` too large for the
+/// Swift type checker.
+@MainActor
+struct CallModeLifecycle: ViewModifier {
+    let session: CallSession?
+    @Binding var isPresented: Bool
+    let scenePhase: ScenePhase
+    var onRecoverUnsent: () -> Void
+    var onEnd: () -> Void
+    var onClose: () -> Void
+    var onOpenSettings: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: session?.unsentTranscript) { _, value in
+                guard value != nil else { return }
+                onRecoverUnsent()
+            }
+            .onChange(of: isPresented) { _, shown in
+                // Leaving call mode hands any unsent words back to the composer.
+                if !shown { onRecoverUnsent() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                // A call cannot survive the app leaving the foreground, or the
+                // system call UI would stay up with no one behind it.
+                guard phase == .background, session?.state.isActive == true else { return }
+                onEnd()
+                isPresented = false
+            }
+            .fullScreenCover(isPresented: $isPresented) {
+                if let session {
+                    CallView(session: session, onClose: onClose, onOpenSettings: onOpenSettings)
+                }
+            }
+    }
+}

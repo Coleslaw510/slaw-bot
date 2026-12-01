@@ -24,7 +24,7 @@ extension SpeechCapture {
         guard recording else { return }
         recording = false
         tearDown(cancelTask: true)
-        deliverWaiter()
+        deliver()
         onInterrupted?()
     }
 

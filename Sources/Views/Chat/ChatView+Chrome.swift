@@ -129,3 +129,17 @@ extension ChatView {
         }
     }
 }
+
+extension ChatView {
+    /// A permission alert or a phone call interrupts the press gesture without
+    /// an `onEnded`, so the finger state can be stale. When the app becomes
+    /// active again, finish the turn or drop a stray one.
+    func recoverHeldVoice(in phase: ScenePhase) {
+        guard phase == .active, case .listening = voice.state else { return }
+        if voice.holding {
+            Task { await voice.finishListening() }
+        } else {
+            voice.pressCancelled()
+        }
+    }
+}
