@@ -84,9 +84,10 @@ before theorising.
   the server mirrors the user's line but not the reply. Otherwise the runtime is
   read at both ends: `oldest: true` for the user's own messages, and a full read
   for the newest replies. The timeline sorts the two pages together.
-- The cache fills a short page. Only cached messages older than the page's first
-  real message are added, matched by role and text, so nothing shows twice and an
-  edited message does not come back.
+- The cache fills a short page. A cached line is skipped only when the live page
+  already carries the same role and text within a few seconds, so nothing shows
+  twice. Do not drop cached lines for being "too new": a head plus tail read can
+  leave a gap in the middle, and dropping there blanks part of a chat.
 - `historyUnavailable` is set only when both sources return nothing on a
   conversation older than five minutes. The empty state then offers "Try again"
   instead of pretending the chat is new.
