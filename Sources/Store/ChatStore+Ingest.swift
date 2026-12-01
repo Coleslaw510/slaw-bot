@@ -116,6 +116,7 @@ extension ChatStore {
         let output = ChatTimelineBuilder.build(
             orderedEvents: ordered,
             pending: pending,
+            local: voiceMessages,
             isExecuting: conversation.isExecuting,
             executionStatus: conversation.executionStatus,
             lastSignal: lastSignal

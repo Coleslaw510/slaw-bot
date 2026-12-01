@@ -6,6 +6,9 @@ final class ChatStore: ObservableObject {
     @Published var conversation: Conversation
     @Published var timeline: [TimelineItem] = []
     @Published var pending: [MessageItem] = []
+    /// Voice turns answered by the talker. The sandbox never sees these, so
+    /// they live beside the transcript and are shown after it.
+    @Published var voiceMessages: [MessageItem] = []
     @Published var isLive = false
     @Published private(set) var isLoading = true
     static let endedStates: Set<String> = [

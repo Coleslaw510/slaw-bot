@@ -9,7 +9,10 @@ struct Composer: View {
     let isEnabled: Bool
     let isSending: Bool
     let placeholder: String
+    let voiceState: VoiceState
+    let voiceTranscript: String
     var onError: (String) -> Void = { _ in }
+    var onVoiceTap: () -> Void = {}
     let onSend: () -> Void
 
     @FocusState private var focused: Bool
@@ -21,9 +24,11 @@ struct Composer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !attachments.isEmpty { attachmentStrip }
+            VoiceStatusStrip(state: voiceState, transcript: voiceTranscript)
             HStack(alignment: .bottom, spacing: 10) {
                 attachButton
                 field
+                voiceButton
                 sendButton
             }
         }
@@ -130,6 +135,15 @@ struct Composer: View {
             )
             .focused($focused)
             .disabled(!isEnabled)
+    }
+
+    /// Tap to talk, tap again to send. While a reply plays, the same button
+    /// stops the speaker. Typed input stays enabled throughout.
+    private var voiceButton: some View {
+        VoiceMicButton(state: voiceState, isEnabled: !isSending) {
+            focused = false
+            onVoiceTap()
+        }
     }
 
     private var sendButton: some View {
