@@ -18,7 +18,7 @@ protocol CallSystemReporting: AnyObject {
     func reportMuted(id: UUID, muted: Bool) async
     /// Forgets the finished call so the next start gets a new UUID and a new
     /// transaction.
-    func release()
+    func forgetFinishedCall()
 }
 
 @MainActor

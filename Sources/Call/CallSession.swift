@@ -134,7 +134,7 @@ final class CallSession {
         coordinator.reset()
         // Forget the call in CallKit too, so the next start cannot be refused
         // as a duplicate UUID.
-        coordinator.system.release()
+        coordinator.system.forgetFinishedCall()
         sync()
     }
 

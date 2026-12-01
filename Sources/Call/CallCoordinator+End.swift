@@ -50,7 +50,7 @@ extension CallCoordinator {
         if notifySystem, let id {
             system.reportEnded(id: id)
         }
-        system.release()
+        system.forgetFinishedCall()
         // The call is done. Drop the id so the screen shows idle and the next
         // start cannot reuse it.
         state.clearCallID()

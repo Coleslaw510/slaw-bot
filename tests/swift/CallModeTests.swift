@@ -36,7 +36,7 @@ final class FakeSystem: CallSystemReporting {
     func reportEnded(id: UUID) { ended.append(id) }
     func requestEnd(id: UUID) { ended.append(id) }
     func reportMuted(id: UUID, muted: Bool) async { muteReports.append((id, muted)) }
-    func release() { released += 1 }
+    func forgetFinishedCall() { released += 1 }
 }
 
 final class FakeAudio: CallAudioSessioning {

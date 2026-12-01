@@ -76,7 +76,7 @@ final class CallKitController: NSObject {
     ///
     /// Only one outgoing call exists at a time, so a second start while one is
     /// pending is ignored rather than sent as another transaction. A real
-    /// retry calls `release()` first, which clears `requestedStartID`, so it is
+    /// retry calls `forgetFinishedCall()` first, which clears `requestedStartID`, so it is
     /// free to start a new UUID.
     func start(id: UUID) async throws {
         _ = ensureProvider()
@@ -163,7 +163,11 @@ final class CallKitController: NSObject {
 
     /// Forgets a finished call so the next start gets a new UUID and a new
     /// transaction. Called by the screen when it returns to idle.
-    func release() {
+    ///
+    /// Not named `release()`: `NSObject` carries that selector as unavailable
+    /// on Darwin, and an unavailable inherited method cannot witness a
+    /// protocol requirement.
+    func forgetFinishedCall() {
         activeCallID = nil
         requestedStartID = nil
         awaitingActivation = false
