@@ -91,19 +91,25 @@ final class SpeechCapture {
     }
 
     /// Ends capture and waits briefly for the final transcript. The recognizer
-    /// keeps its task so it can deliver that last result; a timeout or a cancel
-    /// tears it down instead.
+    /// keeps its task and its audio session so it can deliver that last result;
+    /// a timeout or a cancel tears both down instead.
     func stop() async -> String {
         guard recording else { return bestText }
         recording = false
         endCapture()
-        if let finalText, !finalText.isEmpty { return finalText }
+        if let finalText, !finalText.isEmpty {
+            finished()
+            return finalText
+        }
 
         return await withCheckedContinuation { continuation in
+            // A previous waiter can only exist after a timeout that has not
+            // fired yet. Resolve it first so no continuation is ever lost.
+            deliver()
             waiter = continuation
             timeout = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
-                self?.deliver()
+                self?.timeoutFired()
             }
         }
     }
@@ -124,14 +130,13 @@ final class SpeechCapture {
         return lastPartial
     }
 
-    /// Stops the microphone but leaves the recognizer running for its final
-    /// result.
+    /// Stops the microphone but leaves the recognizer and the audio session
+    /// running for the final result.
     private func endCapture() {
         stopEngine()
         request?.endAudio()
         request = nil
         stopObservingInterruption()
-        deactivateSession()
     }
 
     private func stopEngine() {
@@ -153,6 +158,13 @@ final class SpeechCapture {
         deactivateSession()
     }
 
+    /// Clears the recognizer once its last result is in and releases audio.
+    private func finished() {
+        task?.cancel()
+        task = nil
+        deactivateSession()
+    }
+
     private func deactivateSession() {
         do {
             try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -168,9 +180,30 @@ final class SpeechCapture {
         }
         guard isFinal || failed else { return }
         finalText = lastPartial
-        // The final callback is the last thing this task sends.
-        task?.cancel()
-        task = nil
+        let stoppedWhileHeld = recording
+        if stoppedWhileHeld {
+            // The recognizer gave up while the button was still held (for
+            // example, no speech was detected). Stop the microphone too, or it
+            // keeps the session active behind a state that is no longer live.
+            recording = false
+            stopEngine()
+            request?.endAudio()
+            request = nil
+            stopObservingInterruption()
+        }
+        finished()
+        deliver()
+        if stoppedWhileHeld, failed {
+            // Let the session leave `.listening`; it keeps the transcript so far.
+            onInterrupted?()
+        }
+    }
+
+    /// The final result never arrived. Use what was heard so far and release
+    /// the recognizer and audio session.
+    private func timeoutFired() {
+        timeout = nil
+        finished()
         deliver()
     }
 

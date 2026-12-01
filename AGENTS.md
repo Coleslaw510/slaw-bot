@@ -74,6 +74,36 @@ before theorising.
 - `ChatStore` builds the timeline; `ChatTimelineView` uses
   `.defaultScrollAnchor(.bottom)` and only re-pins when the user is at the bottom.
 
+## Voice (Stage 3)
+
+- Push-to-talk lives in `Sources/Voice/`. `VoiceSession` is the only state
+  machine (`VoiceState`): permission → listen → transcribe → send → speak.
+  `SpeechCapture` owns `AVAudioEngine` + `SFSpeechAudioBufferRecognitionRequest`;
+  `AppleSpeechSpeaker` owns `AVSpeechSynthesizer` behind `VoiceSpeaking`.
+  The flow steps are in `VoiceSession+Flow.swift` so neither file is long.
+- The gesture is press-and-hold: `VoiceMicButton` tracks the finger with a
+  zero-distance `DragGesture` and calls `pressBegan`, `pressEnded(held:)` and
+  `pressCancelled`. Release sends; a slide-off cancels; a press shorter than
+  0.35 s only shows a hint. A press while `speaking` stops the speaker.
+  VoiceOver and Switch Control use the `accessibilityAction` toggle instead.
+- A release that lands while the permission prompt is still open bumps the
+  `generation`, so the late start is dropped and nothing listens forever. The
+  same guard drops a `stop()` that finishes after `cancel()`.
+- Voice chat posts to the talker, never to OpenHands.
+  `TalkerEndpoint.url(from:)` rewrites the configured server port to 8010, and
+  `AppStore.voiceClient` builds the client. The talker gets no access token.
+- Talker answers are local turns (`ChatStore.voiceMessages`) merged into the
+  timeline by `ChatTimelineBuilder(local:)`. The sandbox never sees them, so they
+  are not persisted and are capped at 40 messages per visit.
+- `/chat` returns one complete reply, so the whole answer is spoken. Sentence
+  streaming needs a backend change and is a documented follow-up.
+- Audio is never uploaded to the VM; on-device recognition is requested when
+  the device supports it.
+- Typed chat never depends on voice. A denied microphone or speech permission
+  becomes `VoiceState.unavailable`, which shows an "Open Settings" button and
+  leaves the text field usable. A failed talker send moves the transcript into
+  the draft (`VoiceSession.takeUnsentTranscript`) instead of losing it.
+
 ## Notifications (ntfy)
 
 `tools/ntfy_watch.py` polls `app-conversations/search` and pushes completion and

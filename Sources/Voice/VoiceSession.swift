@@ -3,11 +3,16 @@ import Observation
 
 /// Owns the push-to-talk cycle: permission, listen, transcribe, send, speak.
 /// The chat screen holds one of these so leaving the screen stops everything.
+/// The flow steps live in `VoiceSession+Flow.swift` to keep both files short.
 @MainActor
 @Observable
 final class VoiceSession {
-    private(set) var state: VoiceState = .idle
-    private(set) var liveTranscript = ""
+    /// Read by the composer; written only by the flow steps.
+    var state: VoiceState = .idle
+    var liveTranscript = ""
+    /// A transcript that could not be sent, so the composer can put the words
+    /// back in the text field instead of losing them.
+    private(set) var unsentTranscript: String?
 
     /// The transcript and the natural reply from the talker. The chat screen
     /// shows both lines; the session speaks the reply.
@@ -16,12 +21,15 @@ final class VoiceSession {
     /// server address each time it sends.
     var makeClient: @MainActor () -> TalkerClient? = { nil }
 
-    private let capture = SpeechCapture()
-    private let speaker: VoiceSpeaking
-    private var sendTask: Task<Void, Never>?
+    let capture = SpeechCapture()
+    let speaker: VoiceSpeaking
+    var sendTask: Task<Void, Never>?
+    var startTask: Task<Void, Never>?
     /// Bumped on cancel so a step that was waiting on the recognizer cannot
     /// resume and send after the screen is gone.
-    private var generation = 0
+    var generation = 0
+    /// True only while the user keeps a finger on the mic button.
+    var holding = false
 
     /// Default arguments are evaluated in a nonisolated context, so the
     /// Apple speaker is built in an initializer body instead.
@@ -37,35 +45,82 @@ final class VoiceSession {
         }
         self.capture.onInterrupted = { [weak self] in
             guard let self, case .listening = self.state else { return }
-            self.fail("Recording stopped. Tap the mic to try again.")
+            self.fail("Recording stopped. Hold the mic to try again.")
         }
     }
 
-    // MARK: - Push to talk
+    // MARK: - Press to talk
 
-    /// Tap model: first tap listens, second tap sends. A tap while the reply
-    /// plays stops the speaker instead.
+    /// The user touched the mic. A press while a reply plays stops the reply
+    /// instead of recording, so one gesture never does two things.
+    func pressBegan() {
+        if case .speaking = state {
+            stopSpeaking()
+            return
+        }
+        guard !state.isBusy, !state.isRecording else { return }
+        holding = true
+        unsentTranscript = nil
+        beginListening()
+    }
+
+    /// The finger came up. A very short press is treated as a hint, never as a
+    /// turn, so a stray tap cannot send an empty message.
+    func pressEnded(held seconds: TimeInterval) {
+        holding = false
+        switch state {
+        case .listening:
+            if seconds < 0.35 {
+                abandon("Hold the mic while you talk, then let go to send.")
+            } else {
+                Task { await finishListening() }
+            }
+        case .requestingPermission:
+            if seconds < 0.35 {
+                abortStart()
+                fail("Hold the mic while you talk, then let go to send.")
+            }
+        case .idle, .transcribing, .sending, .speaking, .error, .unavailable:
+            break
+        }
+    }
+
+    /// The finger slid off the button or the screen is going away mid-press.
+    func pressCancelled() {
+        holding = false
+        switch state {
+        case .listening:
+            abandon(nil)
+        case .requestingPermission:
+            abortStart()
+        default:
+            break
+        }
+    }
+
+    /// VoiceOver and the keyboard use a plain toggle: start, send, or stop.
     func toggle() async {
         switch state {
         case .listening:
+            holding = false
             await finishListening()
         case .requestingPermission, .transcribing, .sending:
             return
         case .speaking:
             stopSpeaking()
-        case .idle, .error:
-            await beginListening()
+        case .idle, .error, .unavailable:
+            holding = true
+            beginListening()
         }
     }
 
     func cancel() {
-        generation += 1
-        sendTask?.cancel()
-        sendTask = nil
-        capture.cancel()
+        holding = false
+        abandon(nil)
         speaker.stop()
-        liveTranscript = ""
-        state = .idle
+        // `abandon(nil)` keeps `.speaking` so a slide-off does not cut a reply
+        // short. Leaving the screen must stop it, so clear it here.
+        if case .speaking = state { state = .idle }
     }
 
     func stopSpeaking() {
@@ -82,81 +137,30 @@ final class VoiceSession {
         speaker.speak(body)
     }
 
-    // MARK: - Steps
-
-    private func beginListening() async {
-        generation += 1
-        let run = generation
-        state = .requestingPermission
-        liveTranscript = ""
-
-        guard await VoicePermission.microphoneGranted() else {
-            fail("Microphone access is off. Turn it on in Settings to talk to Slaw.")
-            return
-        }
-        guard await VoicePermission.speechGranted() else {
-            fail("Speech recognition is off. Turn it on in Settings to talk to Slaw.")
-            return
-        }
-        guard run == generation else { return }
-
-        do {
-            try capture.start()
-            state = .listening
-        } catch {
-            fail(message(for: error))
-        }
+    /// Hands back a transcript that failed to send, once.
+    func takeUnsentTranscript() -> String? {
+        let text = unsentTranscript
+        unsentTranscript = nil
+        return text
     }
 
-    private func finishListening() async {
-        let run = generation
-        state = .transcribing
-        let text = (await capture.stop()).trimmed
-        guard run == generation else { return }
-        liveTranscript = text
-        guard !text.isEmpty else {
-            fail("I didn't catch that. Tap the mic and try again.")
-            return
-        }
-        await send(text)
-    }
+    // MARK: - Shared transitions
 
-    private func send(_ text: String) async {
-        let run = generation
-        state = .sending
-        guard let client = makeClient() else {
-            fail(TalkerError.badURL.localizedDescription)
-            return
-        }
-        sendTask?.cancel()
-        sendTask = Task { [weak self] in
-            guard let self else { return }
-            do {
-                let reply = try await client.chat(text)
-                guard !Task.isCancelled, run == self.generation else { return }
-                let body = reply.reply.trimmed
-                guard !body.isEmpty else {
-                    self.fail("The talker sent an empty reply.")
-                    return
-                }
-                self.onReply?(text, body)
-                self.speak(body)
-            } catch {
-                guard !Task.isCancelled, run == self.generation else { return }
-                self.fail(self.message(for: error))
-            }
-        }
-    }
-
-    private func noteSpeechFinished() {
+    func noteSpeechFinished() {
         if case .speaking = state { state = .idle }
     }
 
-    private func fail(_ message: String) {
+    func fail(_ message: String) {
         state = .error(message)
     }
 
-    private func message(for error: Error) -> String {
+    /// Keeps the transcript for the text field and says where it went.
+    func keepForTyping(_ text: String, message: String) {
+        unsentTranscript = text
+        fail("\(message) Your words are in the text box.")
+    }
+
+    func message(for error: Error) -> String {
         if let talker = error as? TalkerError {
             return talker.localizedDescription
         }

@@ -12,10 +12,21 @@ enum VoiceState: Equatable {
     case sending
     case speaking
     case error(String)
+    /// Voice cannot run until the user changes a system permission or the
+    /// recognizer comes back. Typed chat keeps working in this state.
+    case unavailable(String)
 
     var isRecording: Bool {
         if case .listening = self { return true }
         return false
+    }
+
+    /// A new recording must not start while one of these steps is in flight.
+    var isBusy: Bool {
+        switch self {
+        case .requestingPermission, .transcribing, .sending: return true
+        case .idle, .listening, .speaking, .error, .unavailable: return false
+        }
     }
 
     /// The live transcript belongs on screen only while it is still being
@@ -23,7 +34,7 @@ enum VoiceState: Equatable {
     var showsTranscript: Bool {
         switch self {
         case .listening, .transcribing: return true
-        case .idle, .requestingPermission, .sending, .speaking, .error: return false
+        case .idle, .requestingPermission, .sending, .speaking, .error, .unavailable: return false
         }
     }
 
@@ -33,12 +44,19 @@ enum VoiceState: Equatable {
         switch self {
         case .idle: return ""
         case .requestingPermission: return "Checking microphone access…"
-        case .listening: return "Listening. Tap the mic to send."
+        case .listening: return "Listening. Release to send."
         case .transcribing: return "Writing down what you said…"
         case .sending: return "Thinking…"
-        case .speaking: return "Speaking. Tap the speaker to stop."
+        case .speaking: return "Speaking. Tap the mic to stop."
         case .error(let message): return message
+        case .unavailable(let message): return message
         }
+    }
+
+    /// True when the fix is a system permission and "Open Settings" helps.
+    var needsSettings: Bool {
+        if case .unavailable = self { return true }
+        return false
     }
 }
 

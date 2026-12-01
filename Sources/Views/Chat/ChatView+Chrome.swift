@@ -99,12 +99,20 @@ extension ChatView {
     }
 
     /// Voice answers the talker, not the sandbox. The session builds a client
-    /// from the current server address each time it sends.
+    /// from the current server address each time it sends. If a send fails the
+    /// transcript comes back as draft text so nothing the user said is lost.
     func configureVoice() {
         voice.makeClient = { [app] in app.voiceClient }
         voice.onReply = { [chat] prompt, reply in
             chat.appendVoiceTurn(prompt: prompt, reply: reply)
         }
+    }
+
+    /// Moves a failed voice transcript into the text box. Text chat still works
+    /// when voice cannot reach the talker.
+    func recoverUnsentVoice() {
+        guard let text = voice.takeUnsentTranscript() else { return }
+        draft = draft.isEmpty ? text : text + "\n" + draft
     }
 
     func rename() {

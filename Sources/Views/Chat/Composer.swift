@@ -12,7 +12,10 @@ struct Composer: View {
     let voiceState: VoiceState
     let voiceTranscript: String
     var onError: (String) -> Void = { _ in }
-    var onVoiceTap: () -> Void = {}
+    var onVoicePress: () -> Void = {}
+    var onVoiceRelease: (TimeInterval) -> Void = { _ in }
+    var onVoiceCancel: () -> Void = {}
+    var onVoiceToggle: () -> Void = {}
     let onSend: () -> Void
 
     @FocusState private var focused: Bool
@@ -137,13 +140,20 @@ struct Composer: View {
             .disabled(!isEnabled)
     }
 
-    /// Tap to talk, tap again to send. While a reply plays, the same button
+    /// Hold to talk, let go to send. While a reply plays, the same button
     /// stops the speaker. Typed input stays enabled throughout.
     private var voiceButton: some View {
-        VoiceMicButton(state: voiceState, isEnabled: !isSending) {
-            focused = false
-            onVoiceTap()
-        }
+        VoiceMicButton(
+            state: voiceState,
+            isEnabled: !isSending,
+            onPressBegan: {
+                focused = false
+                onVoicePress()
+            },
+            onPressEnded: { held in onVoiceRelease(held) },
+            onPressCancelled: onVoiceCancel,
+            onToggle: onVoiceToggle
+        )
     }
 
     private var sendButton: some View {

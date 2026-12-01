@@ -3,6 +3,7 @@ import UIKit
 @MainActor struct ChatView: View {
     @EnvironmentObject var app: AppStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     @StateObject var chat: ChatStore
     @State var draft = ""
@@ -60,7 +61,10 @@ import UIKit
                 voiceState: voice.state,
                 voiceTranscript: voice.liveTranscript,
                 onError: { chat.errorMessage = $0 },
-                onVoiceTap: { Task { await voice.toggle() } }
+                onVoicePress: { voice.pressBegan() },
+                onVoiceRelease: { held in voice.pressEnded(held: held) },
+                onVoiceCancel: { voice.pressCancelled() },
+                onVoiceToggle: { Task { await voice.toggle() } }
             ) {
                 let content = draft
                 let files = attachments
@@ -107,6 +111,21 @@ import UIKit
             guard !value.isEmpty else { return }
             attachments = value
             DispatchQueue.main.async { chat.failedAttachments = [] }
+        }
+        .onChange(of: voice.unsentTranscript) { _, value in
+            guard value != nil else { return }
+            recoverUnsentVoice()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // A system permission alert or a call interrupts the touch gesture
+            // without an `onEnded`, so the finger state can be stale. When the
+            // permission prompt returns, finish the turn (or drop a stray one).
+            guard phase == .active, case .listening = voice.state else { return }
+            if voice.holding {
+                Task { await voice.finishListening() }
+            } else {
+                voice.pressCancelled()
+            }
         }
         .sheet(isPresented: $showModelSheet) {
             ConversationModelSheet(
