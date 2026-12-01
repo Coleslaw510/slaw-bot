@@ -11,7 +11,6 @@ enum ChatTimelineBuilder {
     static func build(
         orderedEvents: [RawEvent],
         pending: [MessageItem],
-        local: [MessageItem] = [],
         isExecuting: Bool,
         executionStatus: String?,
         now: Date = Date(),
@@ -87,18 +86,6 @@ enum ChatTimelineBuilder {
             )
         }
 
-        // Voice turns come from the talker, not the sandbox, so they are kept
-        // here and shown after the sandbox transcript.
-        for message in local {
-            append(
-                id: message.id,
-                role: message.role,
-                text: message.text,
-                timestamp: message.timestamp,
-                isPending: message.isPending,
-                sequence: message.sequence
-            )
-        }
         items.sort { lhs, rhs in
             let left = time(of: lhs)
             let right = time(of: rhs)

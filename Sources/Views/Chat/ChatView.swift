@@ -3,7 +3,6 @@ import UIKit
 @MainActor struct ChatView: View {
     @EnvironmentObject var app: AppStore
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
 
     @StateObject var chat: ChatStore
     @State var draft = ""
@@ -15,11 +14,6 @@ import UIKit
     @State var forceScroll = 0
     @State var showModelSheet = false
     @State var profileName: String?
-    @State var voice = VoiceSession()
-    /// Built only when a call starts, so opening a chat never allocates a
-    /// synthesizer or a CallKit provider.
-    @State var call: CallSession?
-    @State var showCall = false
 
     init(conversation: Conversation) {
         _chat = StateObject(wrappedValue: ChatStore(conversation: conversation))
@@ -30,20 +24,6 @@ import UIKit
     /// The screen is built in layers. One long modifier chain made the Swift
     /// type checker time out, so each layer is its own small expression.
     var body: some View {
-        screen.modifier(
-            CallModeLifecycle(
-                session: call,
-                isPresented: $showCall,
-                scenePhase: scenePhase,
-                onRecoverUnsent: recoverUnsentCall,
-                onEnd: endCall,
-                onClose: closeCall,
-                onOpenSettings: openSettings
-            )
-        )
-    }
-
-    private var screen: some View {
         responding(lifecycle(presenting(composed(chrome(base)))))
     }
 
@@ -79,7 +59,6 @@ import UIKit
             }
             .buttonStyle(PressableStyle())
         }
-        ToolbarItem(placement: .topBarTrailing) { callButton }
         ToolbarItem(placement: .topBarTrailing) { menu }
     }
 
@@ -94,13 +73,9 @@ import UIKit
             isEnabled: chat.conversation.status.canChat,
             isSending: chat.isSending,
             placeholder: composerPlaceholder,
-            voiceState: voice.state,
-            voiceTranscript: voice.liveTranscript,
-            onError: { chat.errorMessage = $0 },
-            onVoicePress: { voice.pressBegan() },
-            onVoiceRelease: { held in voice.pressEnded(held: held) },
-            onVoiceCancel: { voice.pressCancelled() },
-            onVoiceToggle: { Task { await voice.toggle() } }
+            sendTint: app.bubbleColor.fill,
+            sendTintText: app.bubbleColor.text,
+            onError: { chat.errorMessage = $0 }
         ) {
             let content = draft
             let files = attachments
@@ -117,14 +92,11 @@ import UIKit
                 app.openChatId = chat.conversation.id
                 markCurrentRead()
                 chat.start(app: app)
-                configureVoice()
             }
             .onDisappear {
                 DraftStore.save(draft, for: chat.conversation.id)
                 markCurrentRead()
                 if app.openChatId == chat.conversation.id { app.openChatId = nil }
-                voice.cancel()
-                releaseCall()
                 chat.stop()
             }
             .onChange(of: chat.timeline.last?.id) { _, _ in
@@ -152,13 +124,6 @@ import UIKit
                 guard !value.isEmpty else { return }
                 attachments = value
                 DispatchQueue.main.async { chat.failedAttachments = [] }
-            }
-            .onChange(of: voice.unsentTranscript) { _, value in
-                guard value != nil else { return }
-                recoverUnsentVoice()
-            }
-            .onChange(of: scenePhase) { _, phase in
-                recoverHeldVoice(in: phase)
             }
     }
 
@@ -198,6 +163,8 @@ import UIKit
         ChatTimelineView(
             chat: chat,
             emptyMessage: emptyMessage,
+            bubbleColor: app.bubbleColor,
+            onRetryHistory: { Task { await chat.reload() } },
             isPinnedToBottom: $isPinnedToBottom,
             forceScroll: forceScroll
         )

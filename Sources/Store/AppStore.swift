@@ -8,6 +8,7 @@ final class AppStore: ObservableObject {
     private static let runtimeKey = "slawbot.runtimeOverride"
     private static let tokenKey = "slawbot.accessToken"
     private static let appearanceKey = "slawbot.appearance"
+    private static let bubbleColorKey = "slawbot.bubbleColor"
 
     @Published var serverURL: String {
         didSet { UserDefaults.standard.set(serverURL, forKey: Self.serverKey) }
@@ -20,6 +21,9 @@ final class AppStore: ObservableObject {
     }
     @Published var appearance: AppearanceMode {
         didSet { UserDefaults.standard.set(appearance.rawValue, forKey: Self.appearanceKey) }
+    }
+    @Published var bubbleColor: ChatBubbleColor {
+        didSet { UserDefaults.standard.set(bubbleColor.rawValue, forKey: Self.bubbleColorKey) }
     }
 
     @Published var conversations: [Conversation] = []
@@ -64,6 +68,9 @@ final class AppStore: ObservableObject {
         runtimeOverride = defaults.string(forKey: Self.runtimeKey) ?? ""
         accessToken = KeychainStore.read(Self.tokenKey) ?? ""
         appearance = AppearanceMode(rawValue: defaults.string(forKey: Self.appearanceKey) ?? "") ?? .system
+        bubbleColor = ChatBubbleColor(
+            rawValue: defaults.string(forKey: Self.bubbleColorKey) ?? ""
+        ) ?? .ink
     }
 
     var client: APIClient? {
@@ -130,6 +137,7 @@ final class AppStore: ObservableObject {
         try await client.deleteConversation(id: conversation.id)
         conversations.removeAll { $0.id == conversation.id }
         previews.forget(conversation.id)
+        ChatHistoryStore.forget(conversation.id)
         unread.forget(conversation.id)
         activity.forget(conversation.id)
     }
@@ -178,20 +186,6 @@ final class AppStore: ObservableObject {
         guard epoch == listEpoch else { return }
         olderPageId = page.nextPageId
         publish(merge(page.items, replacing: false), announceNew: false)
-    }
-
-    func events(
-        conversationId: String,
-        since: Date? = nil,
-        recent: Bool = false
-    ) async throws -> [[String: Any]] {
-        guard let client else { throw APIError.badURL }
-        return try await client.events(
-            conversationId: conversationId,
-            limit: recent ? 80 : 100,
-            since: since,
-            recent: recent
-        )
     }
 
     func loadSettings() async {

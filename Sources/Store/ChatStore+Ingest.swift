@@ -67,6 +67,10 @@ extension ChatStore {
         if changed || pendingChanged {
             rebuild()
         }
+        if changed {
+            noteHistoryFound()
+            persistHistory()
+        }
     }
 
     func ingest(_ json: [String: Any]) {
@@ -76,25 +80,29 @@ extension ChatStore {
     /// Reads events straight from the sandbox runtime. Used when the server
     /// returns no history, which happens on deployments that do not mirror
     /// events into the app server store.
-    func runtimeEvents(limit: Int) async -> [[String: Any]] {
+    ///
+    /// `full` ignores the cursor. `oldest` reads from the start of the
+    /// conversation in time order, which is where the user's own messages are.
+    func runtimeEvents(limit: Int, full: Bool = false, oldest: Bool = false) async -> [[String: Any]] {
         guard runtimeFailures < 3,
               let app, app.runtime.allowsRequest(),
               let key = conversation.sessionApiKey, !key.isEmpty,
               let base = RuntimeURL.resolve(
-                conversation: conversation,
-                serverBase: app.baseURL,
-                override: app.runtimeOverride
+                  conversation: conversation,
+                  serverBase: app.baseURL,
+                  override: app.runtimeOverride
               ) else {
             return []
         }
+        let since = full || oldest ? nil : lastEventTimestamp
         do {
             let items = try await RuntimeClient.events(
                 base: base,
                 conversationId: conversation.id,
                 sessionKey: key,
                 limit: limit,
-                since: lastEventTimestamp,
-                recent: lastEventTimestamp == nil
+                since: since,
+                recent: !oldest && (full || since == nil)
             )
             runtimeFailures = 0
             app.runtime.succeeded()
@@ -116,12 +124,23 @@ extension ChatStore {
         let output = ChatTimelineBuilder.build(
             orderedEvents: ordered,
             pending: pending,
-            local: voiceMessages,
             isExecuting: conversation.isExecuting,
             executionStatus: conversation.executionStatus,
             lastSignal: lastSignal
         )
-        let decorated = decorate(output.items)
+        // The cache is merged first, so the reply placeholder is always the last
+        // line. Appending it before the merge could leave cached messages below it.
+        var items = mergeCached(output.items)
+        if let indicator = ReplyIndicator.make(
+            timeline: items,
+            pending: pending,
+            events: ordered,
+            conversationId: conversation.id,
+            isExecuting: conversation.isExecuting
+        ) {
+            items.append(.message(indicator))
+        }
+        let decorated = decorate(items)
         if decorated != timeline { timeline = decorated }
         if output.activity != activity { activity = output.activity }
         if output.activity.isLive != isWorking { isWorking = output.activity.isLive }
@@ -156,10 +175,14 @@ extension ChatStore {
     }
 
     /// Feeds the home list: the newest visible line becomes the row subtitle.
-    private func recordPreview(_ items: [TimelineItem]) {
+    /// The local reply placeholder is skipped, because it is not real text.
+    func recordPreview(_ items: [TimelineItem]) {
         guard let app else { return }
         for item in items.reversed() {
-            guard case .message(let message) = item, !message.isPending else { continue }
+            guard case .message(let message) = item,
+                  !message.isPending,
+                  !message.isTyping,
+                  !message.text.trimmed.isEmpty else { continue }
             app.previews.record(
                 message.text,
                 isUser: message.role == "user",
@@ -182,6 +205,7 @@ extension ChatStore {
             sequence: placeholder.sequence
         )
         rebuild()
+        persistHistory()
     }
 
     @discardableResult

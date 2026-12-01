@@ -98,23 +98,6 @@ extension ChatView {
         )
     }
 
-    /// Voice answers the talker, not the sandbox. The session builds a client
-    /// from the current server address each time it sends. If a send fails the
-    /// transcript comes back as draft text so nothing the user said is lost.
-    func configureVoice() {
-        voice.makeClient = { [app] in app.voiceClient }
-        voice.onReply = { [chat] prompt, reply in
-            chat.appendVoiceTurn(prompt: prompt, reply: reply)
-        }
-    }
-
-    /// Moves a failed voice transcript into the text box. Text chat still works
-    /// when voice cannot reach the talker.
-    func recoverUnsentVoice() {
-        guard let text = voice.takeUnsentTranscript() else { return }
-        draft = draft.isEmpty ? text : text + "\n" + draft
-    }
-
     func rename() {
         let title = renameText.trimmed
         guard !title.isEmpty else { return }
@@ -126,20 +109,6 @@ extension ChatView {
             } catch {
                 chat.errorMessage = error.localizedDescription
             }
-        }
-    }
-}
-
-extension ChatView {
-    /// A permission alert or a phone call interrupts the press gesture without
-    /// an `onEnded`, so the finger state can be stale. When the app becomes
-    /// active again, finish the turn or drop a stray one.
-    func recoverHeldVoice(in phase: ScenePhase) {
-        guard phase == .active, case .listening = voice.state else { return }
-        if voice.holding {
-            Task { await voice.finishListening() }
-        } else {
-            voice.pressCancelled()
         }
     }
 }

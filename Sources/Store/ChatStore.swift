@@ -6,11 +6,13 @@ final class ChatStore: ObservableObject {
     @Published var conversation: Conversation
     @Published var timeline: [TimelineItem] = []
     @Published var pending: [MessageItem] = []
-    /// Voice turns answered by the talker. The sandbox never sees these, so
-    /// they live beside the transcript and are shown after it.
-    @Published var voiceMessages: [MessageItem] = []
     @Published var isLive = false
     @Published private(set) var isLoading = true
+    /// Set when the app server had no history and the runtime could not be read.
+    /// The empty state uses it to say "could not load" instead of "say hello".
+    @Published private(set) var historyUnavailable = false
+    /// The newest stored transcript, shown until fresh history arrives.
+    var cachedHistory: [MessageItem]
     static let endedStates: Set<String> = [
         "finished", "idle", "error", "stuck", "paused", "stopped", "deleting", "cancelled"
     ]
@@ -59,6 +61,17 @@ final class ChatStore: ObservableObject {
         Date().addingTimeInterval(serverOffset)
     }
 
+    /// Called from the ingest extension when a non-empty page arrived.
+    func noteHistoryFound() {
+        noteHistoryUnavailable(false)
+    }
+
+    /// `private(set)` is file-private, so the history loader in another file
+    /// updates this through here.
+    func noteHistoryUnavailable(_ unavailable: Bool) {
+        if historyUnavailable != unavailable { historyUnavailable = unavailable }
+    }
+
     func takeSequence() -> Int {
         let value = nextSequence
         nextSequence += 1
@@ -74,6 +87,7 @@ final class ChatStore: ObservableObject {
 
     init(conversation: Conversation) {
         self.conversation = conversation
+        self.cachedHistory = ChatHistoryStore.load(conversation.id)
     }
 
     func start(app: AppStore) {
@@ -157,12 +171,15 @@ final class ChatStore: ObservableObject {
         if let updated = try? await app.latestConversation(id: conversation.id) {
             conversation = updated
         }
-        await loadHistory()
         reconnectTask?.cancel()
         reconnectTask = nil
         reconnectAttempt = 0
         retryCount = 0
         runtimeFailures = 0
+        // A pull to refresh is a user action, so give a blocked runtime one try.
+        // Clear it before the history read, or the retry is refused.
+        app.runtime.succeeded()
+        await loadHistory()
         stream.stop()
         isLive = false
         connect()
@@ -170,34 +187,14 @@ final class ChatStore: ObservableObject {
 
     private func bootstrap() async {
         isLoading = true
+        seedFromCache()
         if let app, let updated = try? await app.latestConversation(id: conversation.id) {
             conversation = updated
         }
         guard active else { return }
-        if let app, let items = try? await app.events(conversationId: conversation.id, recent: true) {
-            ingestBatch(items)
-        }
+        await loadHistory()
         isLoading = false
         connect()
-
-        // Sandbox history is only reachable when the runtime port is open.
-        // Load it after the first paint so the screen is never blocked on it.
-        if timeline.isEmpty {
-            Task { [weak self] in
-                guard let self else { return }
-                let items = await self.runtimeEvents(limit: 100)
-                guard self.active, !items.isEmpty else { return }
-                self.ingestBatch(items)
-            }
-        }
     }
 
-    private func loadHistory() async {
-        guard let app else { return }
-        let items = (try? await app.events(conversationId: conversation.id, recent: true)) ?? []
-        ingestBatch(items)
-        guard items.isEmpty else { return }
-        let deep = await runtimeEvents(limit: 100)
-        ingestBatch(deep)
-    }
 }

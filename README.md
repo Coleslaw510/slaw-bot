@@ -107,35 +107,23 @@ address. Allow it, or put both devices on the same VPN/Tailscale network.
 - DeepInfra balance next to it. DeepInfra has no balance endpoint, so the app
   reads this month's spend from `GET /payment/usage` and subtracts it from a
   starting balance you type in and update when you top up.
-- Push-to-talk voice chat. Hold the mic, speak, and let go. Your words go to
-  Slaw through the talker on port 8010, the reply appears in the thread, and the
-  app reads it back. Typed chat and voice share the same composer.
-
-## Voice (push-to-talk)
-
-The mic button in the composer records only while you hold it. Release to send;
-slide off the button to cancel. A press shorter than a third of a second shows a
-hint and sends nothing. While a reply is playing, the same button stops it.
-
-- **Permissions.** The first hold asks for the microphone and for speech
-  recognition. If either is denied, the app shows a short line and an **Open
-  Settings** button. Text chat keeps working, so you are never blocked.
-- **Backend.** Voice posts to the talker, a separate small service on the same
-  host as the OpenHands server, on port 8010. It needs no access token. If the
-  talker cannot be reached, your words move into the text box so you can retry.
-- **Privacy.** Audio is never uploaded to the OpenHands sandbox. The app asks
-  Apple to recognize speech on the device when the device supports it.
-- **Turns.** Voice answers are local to the chat screen. The sandbox never sees
-  them, so they are not saved to the server and are cleared when you leave.
-
-The talker replies with one complete answer, so the whole answer is spoken.
-Streaming it sentence by sentence needs a backend change.
+- Reopening a chat shows its messages. The newest transcript is cached on the
+  device, then the server and the sandbox runtime are read, so a previous
+  conversation never opens on the empty "Say hello" screen.
+- Chat bubble color. Pick from Ink, Ocean, Forest, Plum, Rose, Sunset or Slate
+  in Settings; the send button uses the same color.
+- A reply acknowledgement. After you send, the thread shows typing dots and then
+  one short line, so you can see that the request is being worked on.
 
 ## Appearance and drafts
 
 Set **Appearance** in Settings to System, Light or Dark. Colors are resolved
 with dynamic `UIColor` values, so switching is instant and does not need a
 restart. `NSUserDefaults` stores the choice under `slawbot.appearance`.
+
+Set **Chat bubbles** to choose the color of your own messages. The choice is
+stored under `slawbot.bubbleColor`; Ink is the default and matches the rest of
+the monochrome interface.
 
 Chat drafts use `DraftStore` (`slawbot.draft.<conversation id>`). The composer
 saves on every change and on disappear, and clears the entry when a message is

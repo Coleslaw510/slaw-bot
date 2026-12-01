@@ -3,6 +3,8 @@ import SwiftUI
 struct ChatTimelineView: View {
     @ObservedObject var chat: ChatStore
     let emptyMessage: String
+    let bubbleColor: ChatBubbleColor
+    let onRetryHistory: () -> Void
     @Binding var isPinnedToBottom: Bool
     let forceScroll: Int
 
@@ -28,6 +30,15 @@ struct ChatTimelineView: View {
                                 Spacer()
                             }
                             .padding(.vertical, 50)
+                        } else if chat.historyUnavailable && chat.timeline.isEmpty && !chat.isWorking {
+                            EmptyStateView(
+                                seed: chat.conversation.id,
+                                title: "Couldn't load this chat",
+                                message: "The server sent no history and the sandbox is not reachable. "
+                                    + "Check the runtime host in Settings, then try again.",
+                                actionTitle: "Try again",
+                                action: onRetryHistory
+                            )
                         } else if chat.timeline.isEmpty && !chat.isWorking {
                             EmptyStateView(
                                 seed: chat.conversation.id,
@@ -72,6 +83,10 @@ struct ChatTimelineView: View {
                     guard isPinnedToBottom else { return }
                     scroll(proxy, animated: true)
                 }
+                .onChange(of: chat.timeline.last?.isTyping ?? false) { _, typing in
+                    guard typing, isPinnedToBottom else { return }
+                    scroll(proxy, animated: true)
+                }
                 .onChange(of: chat.activity.headline) { _, _ in
                     guard isPinnedToBottom else { return }
                     scroll(proxy, animated: true)
@@ -101,7 +116,11 @@ struct ChatTimelineView: View {
     private func row(_ item: TimelineItem) -> some View {
         switch item {
         case .message(let message):
-            MessageBubble(message: message, avatarSeed: chat.conversation.id)
+            MessageBubble(
+                message: message,
+                avatarSeed: chat.conversation.id,
+                bubbleColor: bubbleColor
+            )
         case .tool(let tool):
             ToolRowView(item: tool)
         case .error(let error):

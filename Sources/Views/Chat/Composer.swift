@@ -9,13 +9,10 @@ struct Composer: View {
     let isEnabled: Bool
     let isSending: Bool
     let placeholder: String
-    let voiceState: VoiceState
-    let voiceTranscript: String
+    /// Fill and text color of the send button, so it matches the chat bubble.
+    var sendTint: Color = Theme.accent
+    var sendTintText: Color = Theme.backgroundTop
     var onError: (String) -> Void = { _ in }
-    var onVoicePress: () -> Void = {}
-    var onVoiceRelease: (TimeInterval) -> Void = { _ in }
-    var onVoiceCancel: () -> Void = {}
-    var onVoiceToggle: () -> Void = {}
     let onSend: () -> Void
 
     @FocusState private var focused: Bool
@@ -27,11 +24,9 @@ struct Composer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !attachments.isEmpty { attachmentStrip }
-            VoiceStatusStrip(state: voiceState, transcript: voiceTranscript)
             HStack(alignment: .bottom, spacing: 10) {
                 attachButton
                 field
-                voiceButton
                 sendButton
             }
         }
@@ -140,32 +135,16 @@ struct Composer: View {
             .disabled(!isEnabled)
     }
 
-    /// Hold to talk, let go to send. While a reply plays, the same button
-    /// stops the speaker. Typed input stays enabled throughout.
-    private var voiceButton: some View {
-        VoiceMicButton(
-            state: voiceState,
-            isEnabled: !isSending,
-            onPressBegan: {
-                focused = false
-                onVoicePress()
-            },
-            onPressEnded: { held in onVoiceRelease(held) },
-            onPressCancelled: onVoiceCancel,
-            onToggle: onVoiceToggle
-        )
-    }
-
     private var sendButton: some View {
         Button(action: sendIfPossible) {
             ZStack {
-                Circle().fill(canSend ? Theme.accent : Theme.iconFill)
+                Circle().fill(canSend ? sendTint : Theme.iconFill)
                 if isSending {
-                    ProgressView().tint(Theme.backgroundTop).scaleEffect(0.8)
+                    ProgressView().tint(sendTintText).scaleEffect(0.8)
                 } else {
                     Image(systemName: "arrow.up")
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(canSend ? Theme.backgroundTop : Theme.textTertiary)
+                        .foregroundStyle(canSend ? sendTintText : Theme.textTertiary)
                 }
             }
             .frame(width: 42, height: 42)

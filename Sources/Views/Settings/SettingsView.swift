@@ -34,7 +34,9 @@ struct SettingsView: View {
 
                         AppearanceCard(mode: $store.appearance)
 
-                        VoiceSettingsCard()
+                        BubbleColorCard(color: $store.bubbleColor)
+
+                        BubbleColorPreview(color: store.bubbleColor)
 
                         NotifyCard(notify: store.notify)
                         MemoryCard(content: $memoryDraft, isSaving: isSavingMemory, onSave: saveMemory)

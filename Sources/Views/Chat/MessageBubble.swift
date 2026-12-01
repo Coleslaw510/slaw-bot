@@ -4,8 +4,17 @@ import UIKit
 struct MessageBubble: View {
     let message: MessageItem
     let avatarSeed: String
+    var bubbleColor: ChatBubbleColor = .ink
 
     var body: some View {
+        if message.isTyping {
+            typingBubble
+        } else {
+            bubble
+        }
+    }
+
+    private var bubble: some View {
         HStack(alignment: .bottom, spacing: 9) {
             if message.isUser {
                 Spacer(minLength: 44)
@@ -19,7 +28,7 @@ struct MessageBubble: View {
                 }
                 Text(MarkdownStore.shared.attributed(for: message.text))
                     .font(.system(size: 15.5))
-                    .foregroundStyle(message.isUser ? Theme.backgroundTop : Theme.textPrimary)
+                    .foregroundStyle(message.isUser ? bubbleColor.text : Theme.textPrimary)
                     .multilineTextAlignment(.leading)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 11)
@@ -65,11 +74,47 @@ struct MessageBubble: View {
         }
     }
 
+    private var typingBubble: some View {
+        HStack(alignment: .bottom, spacing: 9) {
+            AvatarImage(seed: avatarSeed, symbol: "sparkles", size: 24)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) {
+                    if message.text.isEmpty {
+                        TypingDots()
+                    } else {
+                        Text(message.text)
+                            .font(.system(size: 15))
+                            .foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .background(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(.ultraThinMaterial)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .fill(Theme.chipFill)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .strokeBorder(Theme.stroke, lineWidth: 0.5)
+                        )
+                )
+                .transition(.opacity)
+            }
+            Spacer(minLength: 30)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(message.text.isEmpty ? "Slaw is typing" : message.text)
+    }
+
     private var bubbleBackground: some View {
         Group {
             if message.isUser {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(Theme.accent)
+                    .fill(bubbleColor.fill)
             } else {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .fill(.ultraThinMaterial)
@@ -83,6 +128,25 @@ struct MessageBubble: View {
                     )
             }
         }
+    }
+}
+
+/// Three dots that light in sequence while a reply is on its way.
+struct TypingDots: View {
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.35)) { context in
+            let tick = Int(context.date.timeIntervalSinceReferenceDate / 0.35)
+            HStack(spacing: 5) {
+                ForEach(0..<3, id: \.self) { index in
+                    Circle()
+                        .fill(Theme.textSecondary)
+                        .frame(width: 6, height: 6)
+                        .opacity(tick % 3 == index ? 1 : 0.3)
+                }
+            }
+        }
+        .frame(height: 14)
+        .accessibilityHidden(true)
     }
 }
 

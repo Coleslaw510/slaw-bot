@@ -16,6 +16,7 @@ extension ChatStore {
             isPending: true,
             sequence: takeSequence()
         )
+        let previousStatus = conversation.executionStatus
         pending.append(placeholder)
         conversation.executionStatus = "running"
         noteSending(true)
@@ -32,6 +33,9 @@ extension ChatStore {
                 pollSoon()
             } catch {
                 pending.removeAll { $0.id == placeholder.id }
+                // Put the old status back, so a failed send cannot leave the
+                // thread looking like the agent is still working.
+                conversation.executionStatus = previousStatus
                 rebuild()
                 errorMessage = error.localizedDescription
                 failedText = content.isEmpty ? nil : content

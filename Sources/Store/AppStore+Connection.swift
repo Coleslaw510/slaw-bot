@@ -37,14 +37,6 @@ extension AppStore {
         return APIClient(baseURLString: talkerURL.absoluteString, token: "")
     }
 
-    /// Voice chat talks to the talker, never to OpenHands. The talker is on the
-    /// configured host, so no second address is needed. It is reachable only
-    /// over Tailscale, so the OpenHands token is not sent.
-    var voiceClient: TalkerClient? {
-        guard let url = TalkerEndpoint.url(from: client?.baseURL) else { return nil }
-        return TalkerClient(baseURL: url, transport: URLSessionTransport(session: NetworkSession.shared))
-    }
-
     func loadMemory() async {
         guard let client = talkerClient else { return }
         do {
