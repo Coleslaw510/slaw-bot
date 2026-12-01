@@ -214,7 +214,11 @@ them after any edit.
   whole session. Keep both strongly retained until the call ends.
 - The provider is configured and its delegate set before any transaction.
 - One start per call: `requestedStartID` blocks a second transaction, and
-  `release()` clears it so Try Again gets a fresh UUID.
+  `forgetFinishedCall()` clears it so Try Again gets a fresh UUID.
+- Never name a protocol requirement `release()`. `NSObject` already declares
+  `release` as unavailable on Darwin, and the inherited selector cannot witness
+  the requirement, so the type silently stops conforming. That broke the macOS
+  build once; the method is `forgetFinishedCall()` for this reason.
 - CallKit owns activation. Set the category only in
   `provider(_:didActivate:)`; never call `setActive` first.
 - `reportOutgoingCall(with:connectedAt:)` runs only after capture starts.
