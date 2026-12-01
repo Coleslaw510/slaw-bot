@@ -4,17 +4,29 @@ import AVFoundation
 /// both files stay short; the stored state lives in that file.
 extension SpeechCapture {
     /// Call mode mute. The tap is removed so nothing is appended; unmute
-    /// installs a fresh tap on the same engine and request.
+    /// installs a fresh tap on the same engine and the current request.
     func setMuted(_ value: Bool) {
         guard recording, muted != value else { return }
         muted = value
         if value {
             removeTap()
-        } else if let engine, let request, let format = tapFormat {
-            engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-                request.append(buffer)
+        } else if let engine, let format = tapFormat {
+            if restartPending {
+                // The recognizer ended while muted. Audio flows again, so start
+                // the fresh task that could not be fed before.
+                restartPending = false
+                let next = makeRequest()
+                engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+                    next.append(buffer)
+                }
+                tapInstalled = true
+                makeRecognitionTask(next)
+            } else if let request {
+                engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+                    request.append(buffer)
+                }
+                tapInstalled = true
             }
-            tapInstalled = true
         }
     }
 

@@ -5,8 +5,10 @@
 //     Sources/Call/CallStateMachine.swift Sources/Call/CallKitDiagnostic.swift \
 //     Sources/Call/CallServices.swift Sources/Call/CallCoordinator.swift \
 //     Sources/Call/CallCoordinator+Turn.swift Sources/Call/CallCoordinator+End.swift \
+//     Sources/Voice/RecognitionRestart.swift \
 //     tests/swift/CallModeTests.swift tests/swift/CallModeTurnTests.swift \
-//     tests/swift/CallModeLifecycleTests.swift tests/swift/CallModeStartTests.swift
+//     tests/swift/CallModeLifecycleTests.swift tests/swift/CallModeStartTests.swift \
+//     tests/swift/RecognitionRestartTests.swift
 // This file holds the fakes, the rig, the start/stop checks and the runner.
 // The iOS-only files (CallKit, AVFoundation) are not part of this build.
 
@@ -227,6 +229,12 @@ struct CallModeTests {
         await testConnectedAfterCapture()
         await testRetryAfterFailureStartsFresh()
         await testEndReleasesSystemState()
+        testRecognizerEndRestartsCallTurn()
+        testRecognizerEndAfterWordsRestartsAndKeepsOnDevice()
+        testOnDeviceFailureWithoutWordsFallsBackOnce()
+        testHotFailureLoopFailsTheTurn()
+        testWordsResetTheHotLoopGuard()
+        testBeginTurnRestoresOnDevice()
         testDurationFormat()
         testAudioPlan()
         if failures > 0 {

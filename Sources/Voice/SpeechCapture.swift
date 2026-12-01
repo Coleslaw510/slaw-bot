@@ -1,10 +1,12 @@
 import AVFoundation
 import Speech
+import os
 
 /// Microphone capture plus Apple's speech recognizer. Audio stays in memory and
 /// goes to Apple's on-device recognizer when supported; nothing is uploaded to
 /// the Slaw Bot VM. Call-mode mute and session observers live in
-/// `SpeechCapture+Session.swift`.
+/// `SpeechCapture+Session.swift`; the result handling lives in
+/// `SpeechCapture+Results.swift`.
 @MainActor
 final class SpeechCapture {
     var onTranscript: (@MainActor (String) -> Void)?
@@ -17,10 +19,14 @@ final class SpeechCapture {
     /// the new route instead of dropping the call.
     var onRouteChanged: (@MainActor () -> Void)?
 
-    private let recognizer = SFSpeechRecognizer(locale: Locale.current)
+    let recognizer = SFSpeechRecognizer(locale: Locale.current)
+    let log = Logger(subsystem: "com.slawbot.app", category: "SpeechCapture")
     var engine: AVAudioEngine?
     var request: SFSpeechAudioBufferRecognitionRequest?
     var task: SFSpeechRecognitionTask?
+    /// Identifies the live recognizer task, so a callback from a cancelled task
+    /// is ignored instead of restarting or ending the turn.
+    var taskToken = 0
     var interruptionObserver: NSObjectProtocol?
     var routeObserver: NSObjectProtocol?
     var waiter: CheckedContinuation<String, Never>?
@@ -31,10 +37,15 @@ final class SpeechCapture {
     /// CallKit owns the session in call mode.
     var ownsSession = true
     var tapInstalled = false
-    /// Format the tap was installed with, reused after an unmute.
+    /// Format the tap was installed with, reused after a restart or an unmute.
     var tapFormat: AVAudioFormat?
     var muted = false
     var callModeCapture = false
+    /// Call-mode restart rules. Pure, so the decision is testable on Linux.
+    var restart = RecognitionRestart()
+    /// A call-mode recognizer ended while muted. There is no tap to feed a new
+    /// task, so the restart waits until unmute installs one.
+    var restartPending = false
 
     var isRecording: Bool { recording }
     var isMuted: Bool { muted }
@@ -71,30 +82,23 @@ final class SpeechCapture {
             throw VoiceError.noAudioInput
         }
 
-        let request = SFSpeechAudioBufferRecognitionRequest()
-        request.shouldReportPartialResults = true
-        // Prefer Apple's on-device path. If the device cannot do it, Apple's
-        // own service handles the audio; the VM never receives raw audio.
-        if recognizer.supportsOnDeviceRecognition {
-            request.requiresOnDeviceRecognition = true
-        }
+        // Each turn starts with the on-device preference and a clear loop
+        // guard. A fallback from a previous turn must not make this one send
+        // audio to Apple's service without first trying the local model.
+        restart.beginTurn()
+        let request = makeRequest()
+        log.info("Start capture callMode=\(String(callMode), privacy: .public) onDevice=\(String(request.requiresOnDeviceRecognition), privacy: .public)")
 
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             request.append(buffer)
         }
         tapInstalled = true
-        self.tapFormat = format
+        tapFormat = format
 
         finalText = nil
         lastPartial = ""
-        task = recognizer.recognitionTask(with: request) { [weak self] result, error in
-            let text = result?.bestTranscription.formattedString
-            let isFinal = result?.isFinal ?? false
-            let failed = error != nil
-            Task { @MainActor [weak self] in
-                self?.handle(text: text, isFinal: isFinal, failed: failed)
-            }
-        }
+        restartPending = false
+        makeRecognitionTask(request)
 
         engine.prepare()
         do {
@@ -104,12 +108,12 @@ final class SpeechCapture {
             tapInstalled = false
             task?.cancel()
             task = nil
+            taskToken += 1
             deactivateSession()
             throw VoiceError.engine(error.localizedDescription)
         }
 
         self.engine = engine
-        self.request = request
         recording = true
         observeInterruption()
         observeRouteChange()
@@ -186,12 +190,16 @@ final class SpeechCapture {
 
     func tearDown(cancelTask: Bool) {
         muted = false
+        restartPending = false
         stopEngine()
         request?.endAudio()
         request = nil
         if cancelTask {
             task?.cancel()
             task = nil
+            // A cancelled task still delivers its error callback; bump the
+            // token so it cannot act on the turn that follows.
+            taskToken += 1
         }
         stopObservingInterruption()
         deactivateSession()
@@ -201,6 +209,7 @@ final class SpeechCapture {
     func finished() {
         task?.cancel()
         task = nil
+        taskToken += 1
         deactivateSession()
     }
 

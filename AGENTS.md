@@ -221,6 +221,12 @@ them after any edit.
   build once; the method is `forgetFinishedCall()` for this reason.
 - CallKit owns activation. Set the category only in
   `provider(_:didActivate:)`; never call `setActive` first.
+- Apple's recognition task is one-shot. In call mode it ends after an utterance
+  (silence endpoint or "no speech detected"), so `SpeechCapture` must start a
+  fresh task and point the tap at the new request. A dead task left the call on
+  "Listening" forever in build 47. `RecognitionRestart` bounds only a hot failure
+  loop; ordinary silence restarts forever. `taskToken` drops a cancelled task's
+  late callback so a restart cannot loop on its own cancellation.
 - `reportOutgoingCall(with:connectedAt:)` runs only after capture starts.
 - Every end path releases audio, cancels capture, reports the end, clears the
   call id and returns the screen to idle. `CallKitErrorReport.describe` logs the
