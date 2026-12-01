@@ -40,7 +40,10 @@ final class AppleSpeechSpeaker: NSObject, VoiceSpeaking, AVSpeechSynthesizerDele
         activatePlaybackSession()
 
         let utterance = AVSpeechUtterance(string: body)
-        utterance.voice = AVSpeechSynthesisVoice(language: Locale.current.identifier)
+        // `Locale.current.identifier` uses an underscore ("en_US"); the voice
+        // API wants a BCP-47 code ("en-US"). A nil voice just means the
+        // system default, which is fine.
+        utterance.voice = AVSpeechSynthesisVoice(language: Self.voiceLanguage)
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
         utterance.pitchMultiplier = 1
         utterance.postUtteranceDelay = 0
@@ -72,6 +75,11 @@ final class AppleSpeechSpeaker: NSObject, VoiceSpeaking, AVSpeechSynthesizerDele
         fallback?.cancel()
         fallback = nil
         onFinish?()
+    }
+
+    /// The speech API wants "en-US"; `Locale.identifier` gives "en_US".
+    private static var voiceLanguage: String {
+        Locale.current.identifier.replacingOccurrences(of: "_", with: "-")
     }
 
     private func activatePlaybackSession() {

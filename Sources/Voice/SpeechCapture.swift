@@ -36,7 +36,7 @@ final class SpeechCapture {
 
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: [.allowBluetoothHFP])
+            try session.setCategory(.record, mode: .measurement, options: [])
             try session.setActive(true, options: [])
         } catch {
             throw VoiceError.audioSession(error.localizedDescription)

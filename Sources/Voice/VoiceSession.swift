@@ -23,7 +23,13 @@ final class VoiceSession {
     /// resume and send after the screen is gone.
     private var generation = 0
 
-    init(speaker: VoiceSpeaking = AppleSpeechSpeaker()) {
+    /// Default arguments are evaluated in a nonisolated context, so the
+    /// Apple speaker is built in an initializer body instead.
+    convenience init() {
+        self.init(speaker: AppleSpeechSpeaker())
+    }
+
+    init(speaker: VoiceSpeaking) {
         self.speaker = speaker
         self.speaker.onFinish = { [weak self] in self?.noteSpeechFinished() }
         self.capture.onTranscript = { [weak self] text in
