@@ -51,7 +51,11 @@ jobs:
             PROVISIONING_PROFILE_SPECIFIER="" \
             build > build.log 2>&1 || {
               echo "---- build failed ----"
-              grep -nE "error:|BUILD FAILED" build.log | head -60
+              # Print each error with the notes that follow it. Swift puts the
+              # missing protocol requirements in `note:` lines, and a bare
+              # `error:` grep hides them.
+              grep -nE -A8 "error:" build.log | head -80
+              echo "---- build failed ----"
               exit 1
             }
           tail -3 build.log
