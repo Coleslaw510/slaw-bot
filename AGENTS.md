@@ -203,6 +203,25 @@ them after any edit.
   reply, the two echoes have different text — check `sameTurn` in
   `ChatStore+Ingest`.
 
+## Call mode (CallKit)
+
+- `Info.plist` must keep `voip` in `UIBackgroundModes`. Without it CallKit
+  refuses `CXStartCallAction` with requesttransaction error 1
+  (`CXErrorCodeRequestTransactionError.unentitled`), which is the "Audio could
+  not start … error 1" report from a device. The app is in-app VoIP over the
+  talker; no PushKit and no cellular calling.
+- `CallKitController` owns one `CXProvider` and one `CXCallController` for the
+  whole session. Keep both strongly retained until the call ends.
+- The provider is configured and its delegate set before any transaction.
+- One start per call: `requestedStartID` blocks a second transaction, and
+  `release()` clears it so Try Again gets a fresh UUID.
+- CallKit owns activation. Set the category only in
+  `provider(_:didActivate:)`; never call `setActive` first.
+- `reportOutgoingCall(with:connectedAt:)` runs only after capture starts.
+- Every end path releases audio, cancels capture, reports the end, clears the
+  call id and returns the screen to idle. `CallKitErrorReport.describe` logs the
+  full `NSError`; `CallKitTransactionDiagnostic` maps the code for the screen.
+
 ## Conventions
 
 - Keep every `.swift` file under 250 lines.

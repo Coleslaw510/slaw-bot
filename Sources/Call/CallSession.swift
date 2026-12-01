@@ -117,8 +117,9 @@ final class CallSession {
     }
 
     /// Starts a fresh call after a failure the user can fix, such as an
-    /// unreachable talker. The old call is torn down first so no audio or
-    /// CallKit session is left behind.
+    /// unreachable talker or a refused transaction. Teardown releases the old
+    /// CallKit ids first, so this call gets a brand-new UUID and a brand-new
+    /// transaction rather than reusing the failed one.
     @discardableResult
     func retry() async -> Bool {
         teardown(.userHangUp)
@@ -126,10 +127,14 @@ final class CallSession {
     }
 
     /// Ends and clears, so the call screen returns to idle. Called on disappear
-    /// and when the app leaves the foreground.
+    /// and when the app leaves the foreground. Releases CallKit ids and the
+    /// audio session, so a later call starts from a clean slate.
     func teardown(_ reason: CallEndReason) {
         if coordinator.state.isActive { coordinator.end(reason) }
         coordinator.reset()
+        // Forget the call in CallKit too, so the next start cannot be refused
+        // as a duplicate UUID.
+        coordinator.system.release()
         sync()
     }
 

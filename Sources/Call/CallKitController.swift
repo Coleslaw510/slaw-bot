@@ -1,14 +1,16 @@
 import Foundation
 import CallKit
 import AVFoundation
+import os
 
 /// CallKit owner for a user-started, VoIP-style call. It supplies the system
 /// call UI and the audio-session lifetime; it carries no audio. The
 /// conversation still runs over the existing talker and Apple speech pipeline.
 ///
 /// CallKit activates the session before it reports `didActivate`, so the
-/// coordinator starts capture from that callback. Nothing here dials a phone
-/// number: the handle is a generic label, "Slaw Bot".
+/// coordinator configures the category from that callback and never before it.
+/// Nothing here dials a phone number: the handle is a generic label,
+/// "Slaw Bot".
 @MainActor
 final class CallKitController: NSObject {
     var onAudioActivated: (() -> Void)?
@@ -21,13 +23,24 @@ final class CallKitController: NSObject {
     var onMutedBySystem: ((Bool) -> Void)?
     var onStartFailed: ((String) -> Void)?
 
+    /// The provider and the controller live as long as this object, which the
+    /// chat owns for the whole session. A provider released before the call
+    /// ends stops receiving delegate callbacks, and a released controller
+    /// cannot start the next call, so both are created once and never dropped
+    /// while a call is up.
     private var provider: CXProvider?
     private let controller = CXCallController()
     private var interruptionObserver: NSObjectProtocol?
-    private(set) var activeCallID: UUID?
+    let log = Logger(subsystem: "com.slawbot.app", category: "CallKit")
+
+    var activeCallID: UUID?
+    /// The UUID whose start transaction was requested. Set before the request
+    /// so a second tap cannot ask CallKit for the same call twice; CallKit
+    /// answers that with `callUUIDAlreadyExists`.
+    var requestedStartID: UUID?
     /// True between the start request and `didActivate`. A timeout only means
     /// a failed call while this is set; a slow hang-up is harmless.
-    private var awaitingActivation = false
+    var awaitingActivation = false
 
     static let handleValue = "Slaw Bot"
 
@@ -43,11 +56,16 @@ final class CallKitController: NSObject {
         return configuration
     }
 
+    /// Builds the provider and sets the delegate once. The configuration and
+    /// the delegate are in place before any transaction is requested, because
+    /// a provider that is unknown or undelegated is refused with
+    /// `unknownCallProvider`.
     private func ensureProvider() -> CXProvider {
         if let provider { return provider }
         let provider = CXProvider(configuration: Self.providerConfiguration)
         provider.setDelegate(self, queue: .main)
         self.provider = provider
+        log.info("CXProvider created and delegate set")
         return provider
     }
 
@@ -55,8 +73,18 @@ final class CallKitController: NSObject {
 
     /// Asks CallKit to start the call. The provider's start callback activates
     /// audio; the app reports "connected" only after its own setup finishes.
+    ///
+    /// Only one outgoing call exists at a time, so a second start while one is
+    /// pending is ignored rather than sent as another transaction. A real
+    /// retry calls `release()` first, which clears `requestedStartID`, so it is
+    /// free to start a new UUID.
     func start(id: UUID) async throws {
         _ = ensureProvider()
+        if let requestedStartID {
+            log.notice("Start ignored: \(id.uuidString, privacy: .public) while \(requestedStartID.uuidString, privacy: .public) is pending")
+            return
+        }
+        requestedStartID = id
         activeCallID = id
         let action = CXStartCallAction(
             call: id,
@@ -67,13 +95,17 @@ final class CallKitController: NSObject {
         observeInterruption()
         do {
             try await request(CXTransaction(action: action))
+            log.info("Start transaction accepted for \(id.uuidString, privacy: .public)")
         } catch {
-            // CallKit refused the call, so it never existed. Clear the id so a
-            // later teardown does not report an unknown call.
+            // CallKit refused the call, so it never existed. Clear everything
+            // so the screen can retry with a fresh UUID and the next teardown
+            // does not report an unknown call.
+            log.error("Start transaction refused: \(CallKitErrorReport.describe(error), privacy: .public)")
             activeCallID = nil
+            requestedStartID = nil
             awaitingActivation = false
             stopObservingInterruption()
-            throw error
+            throw CallKitErrorReport.failure(for: error)
         }
     }
 
@@ -81,6 +113,7 @@ final class CallKitController: NSObject {
         provider?.reportOutgoingCall(with: id, startedConnectingAt: Date())
     }
 
+    /// Only called once the audio session and the first turn are ready.
     func reportConnected(id: UUID) {
         provider?.reportOutgoingCall(with: id, connectedAt: Date())
     }
@@ -91,8 +124,14 @@ final class CallKitController: NSObject {
         do {
             try await request(CXTransaction(action: CXEndCallAction(call: id)))
         } catch {
-            // CallKit already dropped it; tear down without the UI.
-            abandon(id: id)
+            // The end transaction was refused. Report the call ended directly
+            // so the system call UI cannot linger; `abandon` alone would skip
+            // it once the ids are already cleared.
+            log.error("End transaction refused: \(CallKitErrorReport.describe(error), privacy: .public)")
+            provider?.reportCall(with: id, endedAt: Date(), reason: .failed)
+            activeCallID = nil
+            requestedStartID = nil
+            awaitingActivation = false
         }
         if activeCallID == nil { stopObservingInterruption() }
     }
@@ -105,6 +144,7 @@ final class CallKitController: NSObject {
         guard activeCallID == id else { return }
         provider?.reportCall(with: id, endedAt: Date(), reason: .failed)
         activeCallID = nil
+        requestedStartID = nil
         awaitingActivation = false
         stopObservingInterruption()
     }
@@ -117,7 +157,17 @@ final class CallKitController: NSObject {
             try await request(CXTransaction(action: CXSetMutedCallAction(call: id, muted: muted)))
         } catch {
             // The system UI keeps its old mute glyph; the app is still right.
+            log.error("Mute transaction refused: \(CallKitErrorReport.describe(error), privacy: .public)")
         }
+    }
+
+    /// Forgets a finished call so the next start gets a new UUID and a new
+    /// transaction. Called by the screen when it returns to idle.
+    func release() {
+        activeCallID = nil
+        requestedStartID = nil
+        awaitingActivation = false
+        stopObservingInterruption()
     }
 
     /// A cellular call or another audio owner can take the session without a
@@ -137,7 +187,8 @@ final class CallKitController: NSObject {
         }
     }
 
-    private func stopObservingInterruption() {
+    /// Also called from the delegate file when a call ends or resets.
+    func stopObservingInterruption() {
         guard let interruptionObserver else { return }
         NotificationCenter.default.removeObserver(interruptionObserver)
         self.interruptionObserver = nil
@@ -152,75 +203,6 @@ final class CallKitController: NSObject {
                     continuation.resume()
                 }
             }
-        }
-    }
-}
-
-// MARK: - CXProviderDelegate
-
-extension CallKitController: CXProviderDelegate {
-    nonisolated func providerDidReset(_ provider: CXProvider) {
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            self.activeCallID = nil
-            self.awaitingActivation = false
-            self.stopObservingInterruption()
-            self.onEndedBySystem?()
-        }
-    }
-
-    nonisolated func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            action.fulfill()
-            // CallKit now activates the session; capture starts in
-            // `didActivate` so the app never configures it first.
-            self.reportConnecting(id: action.callUUID)
-        }
-    }
-
-    nonisolated func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            action.fulfill()
-            self.activeCallID = nil
-            self.awaitingActivation = false
-            self.stopObservingInterruption()
-            self.onEndedBySystem?()
-        }
-    }
-
-    nonisolated func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
-        Task { @MainActor [weak self] in
-            action.fulfill()
-            self?.onMutedBySystem?(action.isMuted)
-        }
-    }
-
-    nonisolated func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
-        Task { @MainActor [weak self] in
-            self?.awaitingActivation = false
-            self?.onAudioActivated?()
-        }
-    }
-
-    nonisolated func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
-        Task { @MainActor [weak self] in
-            self?.stopObservingInterruption()
-            self?.onAudioDeactivated?()
-        }
-    }
-
-    nonisolated func provider(
-        _ provider: CXProvider,
-        timedOutPerforming action: CXAction
-    ) {
-        Task { @MainActor [weak self] in
-            // A timed-out hang-up is already on its way out; only a start that
-            // never activated leaves the app stuck on a dead call.
-            guard let self, self.awaitingActivation else { return }
-            self.awaitingActivation = false
-            self.onStartFailed?("The system call did not start.")
         }
     }
 }

@@ -2,11 +2,11 @@
 // Linux:
 //   swiftc Sources/Call/CallState.swift Sources/Call/CallAudioPlan.swift \
 //     Sources/Call/UtteranceGate.swift Sources/Call/BargeInDetector.swift \
-//     Sources/Call/CallStateMachine.swift \
+//     Sources/Call/CallStateMachine.swift Sources/Call/CallKitDiagnostic.swift \
 //     Sources/Call/CallServices.swift Sources/Call/CallCoordinator.swift \
-//     Sources/Call/CallCoordinator+Turn.swift \
+//     Sources/Call/CallCoordinator+Turn.swift Sources/Call/CallCoordinator+End.swift \
 //     tests/swift/CallModeTests.swift tests/swift/CallModeTurnTests.swift \
-//     tests/swift/CallModeLifecycleTests.swift
+//     tests/swift/CallModeLifecycleTests.swift tests/swift/CallModeStartTests.swift
 // This file holds the fakes, the rig, the start/stop checks and the runner.
 // The iOS-only files (CallKit, AVFoundation) are not part of this build.
 
@@ -24,6 +24,7 @@ final class FakeSystem: CallSystemReporting {
     var connected: [UUID] = []
     var ended: [UUID] = []
     var muteReports: [(UUID, Bool)] = []
+    var released = 0
     var startError: Error?
 
     func startOutgoingCall(id: UUID, handle: String) async throws {
@@ -35,6 +36,7 @@ final class FakeSystem: CallSystemReporting {
     func reportEnded(id: UUID) { ended.append(id) }
     func requestEnd(id: UUID) { ended.append(id) }
     func reportMuted(id: UUID, muted: Bool) async { muteReports.append((id, muted)) }
+    func release() { released += 1 }
 }
 
 final class FakeAudio: CallAudioSessioning {
@@ -213,6 +215,18 @@ struct CallModeTests {
         await testRouteChangeDuringSpeechStopsReply()
         await testCaptureFailureEndsCall()
         await testResetReturnsToIdle()
+        await testRefusedTransactionEndsCall()
+        testUnentitledMessageNamesTheCode()
+        testTransactionCodeTable()
+        testUnentitledDetection()
+        testErrorReportKeepsDomainCodeAndUnderlying()
+        testErrorReportFailureText()
+        await testSecondStartWhileActiveIsIgnored()
+        await testStartUsesAFreshUUID()
+        await testConnectedOnlyAfterCaptureStarts()
+        await testConnectedAfterCapture()
+        await testRetryAfterFailureStartsFresh()
+        await testEndReleasesSystemState()
         testDurationFormat()
         testAudioPlan()
         if failures > 0 {

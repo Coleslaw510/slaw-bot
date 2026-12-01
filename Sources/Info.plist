@@ -39,6 +39,14 @@
     <string>Slaw Bot turns your speech into text on this device so it can send your message to Slaw. Audio is not uploaded to your server.</string>
     <key>UIApplicationSupportsIndirectInputEvents</key>
     <true/>
+    <!-- CallKit answers CXStartCallAction with requesttransaction error 1
+         (CXErrorCodeRequestTransactionError.unentitled) unless the app declares
+         the voip background mode. The call is in-app VoIP over the talker, so
+         this is the matching mode. PushKit is not used. -->
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>voip</string>
+    </array>
     <key>UILaunchScreen</key>
     <dict>
         <key>UIColorName</key>

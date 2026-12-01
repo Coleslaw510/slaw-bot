@@ -72,6 +72,10 @@ final class CallCoordinator {
 
     /// Starts an outgoing call. Returns false when a permission or CallKit
     /// stops it, so the screen shows the reason instead of a dead call.
+    ///
+    /// Every start gets a fresh UUID. A second tap while a start is in flight
+    /// is ignored by the state guard, and CallKit itself refuses a repeat UUID,
+    /// so the app never asks for the same transaction twice.
     @discardableResult
     func start() async -> Bool {
         guard !state.isActive else { return false }
@@ -81,7 +85,7 @@ final class CallCoordinator {
         state.begin(id: id, at: now())
 
         let allowed = await permissions()
-        guard run == generation else { return false }
+        guard run == generation, state.isActive else { return false }
         if let denial = allowed.denialReason {
             end(denial)
             return false
@@ -91,20 +95,25 @@ final class CallCoordinator {
             try await system.startOutgoingCall(id: id, handle: "Slaw Bot")
         } catch {
             guard run == generation else { return false }
+            // CallKit refused the call, so no audio was ever granted. Release
+            // everything and show the reason; the session keeps no call id.
             end(.audioFailure(error.localizedDescription))
             return false
         }
         return true
     }
 
-    /// CallKit reports the session live. Capture starts here, and only after
-    /// this does the app tell CallKit the call is connected.
+    /// CallKit reports the session live. The category is applied here, never
+    /// before, because CallKit owns activation. Capture starts next, and only
+    /// when capture is actually running does the app tell CallKit the call is
+    /// connected. A failure anywhere tears the call down instead of promising
+    /// audio that is not there.
     ///
     /// CallKit can activate the session again after a route change. Only the
     /// first activation may connect the call; a later one during a reply must
     /// not reset the turn back to listening.
     func audioDidActivate() {
-        guard state.isActive, state.phase == .connecting, let id = state.callID else { return }
+        guard state.isActive, state.phase == .connecting else { return }
         do {
             try audio.activateForCall()
         } catch {
@@ -114,9 +123,16 @@ final class CallCoordinator {
         audio.preferSpeaker(
             CallAudioPlan.prefersSpeaker(hasExternalRoute: audio.hasExternalRoute)
         )
-        state.connected(at: now())
-        system.reportConnected(id: id)
+        // Start the first listening turn before reporting connected. If capture
+        // cannot start, `beginListening` ends the call and no connected report
+        // is sent.
         beginListening()
+        // A capture failure ends the call above, so nothing is reported as
+        // connected. A muted start stays connected without capture, which is
+        // what the mute control promises.
+        guard state.isActive, let id = state.callID else { return }
+        if state.phase == .connecting { state.connected(at: now()) }
+        system.reportConnected(id: id)
     }
 
     /// CallKit took the session away. A call with no audio must not stay up.
@@ -165,83 +181,5 @@ final class CallCoordinator {
         }
         guard notifySystem, let id = state.callID else { return }
         Task { [system] in await system.reportMuted(id: id, muted: muted) }
-    }
-
-    // MARK: - End
-
-    /// End from the call screen or the system call UI. The call UI is told
-    /// first so the system call goes away, then teardown runs here.
-    func hangUp() {
-        guard state.isActive, let id = state.callID else { return }
-        pendingEndReason = .userHangUp
-        system.requestEnd(id: id)
-        finish(.userHangUp, notifySystem: false)
-    }
-
-    /// The user tapped End in the system call UI, or CallKit reset. Without a
-    /// reason of our own the system is the one that ended the call.
-    func systemEndedCall() {
-        let reason = pendingEndReason ?? .systemEnded
-        pendingEndReason = nil
-        finish(reason, notifySystem: false)
-    }
-
-    /// Ends once, from a failure or a direct call. Late callbacks are ignored
-    /// because the state machine keeps the first reason.
-    func end(_ reason: CallEndReason) {
-        finish(reason, notifySystem: true)
-    }
-
-    private func finish(_ reason: CallEndReason, notifySystem: Bool) {
-        guard state.end(reason) else { return }
-        // The reason has been applied; a later call must not inherit it.
-        pendingEndReason = nil
-        generation += 1
-        stopTicker()
-        sendTask?.cancel()
-        sendTask = nil
-        let id = state.callID
-        bargeWatching = false
-        bargeDetector.stop()
-        listener.endCall()
-        speaker.stop()
-        audio.restoreAfterCall()
-        // A hang-up already left through `CXEndCallAction`; only a failure
-        // needs the direct end report.
-        if notifySystem, let id { system.reportEnded(id: id) }
-    }
-
-    /// Clears a finished call so the screen returns to idle.
-    func reset() {
-        state.reset()
-    }
-
-    /// Ends the call, but keeps the user's words for the draft box first.
-    func keepTranscript(_ text: String, reason: CallEndReason) {
-        onUnsentTranscript?(text)
-        end(reason)
-    }
-
-    func startTicker() {
-        stopTicker()
-        let interval = tickInterval
-        tickTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
-                guard let self, !Task.isCancelled else { return }
-                self.tick()
-            }
-        }
-    }
-
-    func stopTicker() {
-        tickTask?.cancel()
-        tickTask = nil
-    }
-
-    /// `VoiceError` and `TalkerError` are `LocalizedError`, so this reads as the
-    /// sentence the user should see.
-    func message(for error: Error) -> String {
-        error.localizedDescription
     }
 }

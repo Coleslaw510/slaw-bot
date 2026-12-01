@@ -181,7 +181,8 @@ struct CallView: View {
                         onOpenSettings()
                     }
                 } else if reason.offersRetry {
-                    // One retry beats leaving the user on a dead screen.
+                    // Retry tears the failed call down first, so it always
+                    // starts with a fresh UUID and a fresh transaction.
                     SettingsActionButton(title: "Try again", systemImage: "arrow.clockwise") {
                         Task { await session.retry() }
                     }

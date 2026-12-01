@@ -119,6 +119,12 @@ struct CallStateMachine: Equatable, Sendable {
         lastAcceptedAt = nil
     }
 
+    /// Drops the call id while keeping the end reason on screen. Used after a
+    /// failed start, so no failed UUID can leak into the next call.
+    mutating func clearCallID() {
+        callID = nil
+    }
+
     func elapsed(at now: Date) -> TimeInterval {
         guard let startedAt, isActive else { return 0 }
         return max(0, now.timeIntervalSince(startedAt))
